@@ -185,6 +185,20 @@ body.cdrag .cbox textarea{transition:none}
 .toolbar select{border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:4px 8px;max-width:220px;min-width:0}
 .toolbar .sp{flex:1}
 .hint{max-width:960px;margin:6px auto 0;font-size:12px;color:var(--muted)}
+#studio{width:min(860px,calc(100vw - 24px))}
+.stabs{display:flex;gap:6px;flex-wrap:wrap}.stabs .on{background:var(--accent,#7b5cff);color:#fff;border-color:transparent}
+#studio section{display:flex;flex-direction:column;gap:10px}
+.srow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.srow label.f{flex:1;min-width:110px}
+#studio select,#studio textarea,#sgTok{font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg,transparent);color:var(--ink);width:100%}
+.stout{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.scard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column}
+.scard img,.scard video{width:100%;display:block;background:#0002}
+.scard .sm{padding:8px 10px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.scard .sm b{color:var(--ink);font-size:14px}
+.ctab{width:100%;border-collapse:collapse;font-size:13px}.ctab th,.ctab td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:start}
+#srvGate{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}
+#srvGate[hidden]{display:none}
+.sgbox{background:var(--panel);color:var(--ink);border-radius:16px;padding:20px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px}
 dialog{border:none;border-radius:16px;padding:0;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .dhead{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
@@ -335,6 +349,7 @@ body:not(.owner) [data-owner]{display:none!important}
       <button class="btn danger" id="stopBtn" hidden>■ <span class="t">إيقاف</span></button>
       <button class="btn" id="tableBtn" data-owner title="الطاولة والأعضاء (للمالك فقط)">👥 <span class="t">الطاولة</span></button>
       <button class="btn" id="labBtn" title="تقييم الجلسات">⭐ <span class="t">التقييم</span></button>
+      <button class="btn" id="studioBtn" title="إنشاء صور وفيديو وقياس تكلفتها">🎨 <span class="t">صور وفيديو</span></button>
       <button class="btn" id="exportBtn" title="تصدير المحضر كنص للقراءة (.md) — لا يُستورد">⤓ <span class="t">المحضر</span></button>
       <button class="btn" id="findBtn" title="بحث داخل المحادثة (Ctrl+F)">🔍</button>
       <button class="btn" id="helpBtn" title="التعليمات ودليل الأيقونات">؟ <span class="t">تعليمات</span></button>
@@ -439,6 +454,11 @@ body:not(.owner) [data-owner]{display:none!important}
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="sAutoFinish"> الوضع التلقائي: إذا انقطعت الخلاصة يكملها المختبر بنفسه حتى آخر ملف (حتى 4 مرات)، مع تنبيه عند جاهزية كل ملف</label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="sAudit"> فلتر الإجماع الخاطئ: يدقّق رئيس الجلسة النتيجة قبل الخلاصة، ويفرض جولة تصحيح بطريقة يحددها إذا وجد خطأً</label>
       <label class="f" style="margin-top:8px;max-width:220px">أقصى جولات تصحيح<input type="number" id="sAuditRounds" min="1" max="3"></label>
+    </fieldset>
+    <fieldset>
+      <legend>نقل البيانات بين نسخ المختبر</legend>
+      <div class="small">صدّر كل مشاريعك وتقييماتك وإعداداتك من هذي النسخة، واستوردها في النسخة الثانية (مثلاً من المختبر القديم إلى المختبر الخاص على السيرفر). المفاتيح ورموز GitHub ما تنصدّر.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="bkExport" type="button">⤓ تصدير كل البيانات</button><button class="btn sm" id="bkImport" type="button">⤒ استيراد نسخة</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
     </fieldset>
   </div>
   <div class="dfoot"><button class="btn" data-close>إلغاء</button><button class="btn primary" id="saveSettings">حفظ</button></div>
@@ -647,10 +667,76 @@ jobs:
   <div class="labgrid"><div class="lablist" id="labList"></div><div class="labmain" id="labMain"></div></div>
 </dialog>
 
+<dialog id="studio">
+  <div class="dhead"><h3>🎨 استوديو الصور والفيديو</h3><button class="btn sm" data-close>✕</button></div>
+  <div class="dbody">
+    <div class="stabs"><button class="btn sm on" data-st="img">🖼 صورة</button><button class="btn sm" data-st="vid">🎬 فيديو</button><button class="btn sm" data-st="cost">💲 التكاليف</button></div>
+    <section id="stImg">
+      <label class="f">النموذج<select id="imgModel"></select></label>
+      <label class="f">وصف الصورة<textarea id="imgPrompt" rows="3" placeholder="مثال: شعار بسيط لكافيه هادئ اسمه «فلان» بخط عربي، ألوان كحلي وبيج"></textarea></label>
+      <div class="srow"><label class="f">المقاس<select id="imgSize"><option value="">افتراضي</option><option>1024x1024</option><option>1536x1024</option><option>1024x1536</option><option>2048x2048</option></select></label>
+      <button class="btn primary" id="imgGo">إنشاء الصورة</button></div>
+    </section>
+    <section id="stVid" hidden>
+      <label class="f">النموذج<select id="vidModel"></select></label>
+      <label class="f">وصف الفيديو<textarea id="vidPrompt" rows="3" placeholder="مثال: لقطة هادئة داخل كافيه، شخص يعمل على لابتوب، إضاءة دافئة"></textarea></label>
+      <div class="srow">
+        <label class="f">المدة (ث)<select id="vidDur"></select></label>
+        <label class="f">الدقة<select id="vidRes"></select></label>
+        <label class="f">الأبعاد<select id="vidAsp"></select></label>
+        <label class="f">صوت<select id="vidAudio"><option value="0">بدون</option><option value="1">مع صوت</option></select></label>
+      </div>
+      <div class="small" id="vidInfo"></div>
+      <button class="btn primary" id="vidGo">إنشاء الفيديو</button>
+    </section>
+    <section id="stCost" hidden><div id="costTable"></div><button class="btn sm" id="costClear">مسح السجل</button></section>
+    <div class="small" id="stMsg"></div>
+    <div id="stOut" class="stout"></div>
+  </div>
+</dialog>
+<div id="srvGate" hidden><div class="sgbox"><h3>المختبر الخاص</h3><p>هذي النسخة على سيرفر بنتارا ومحمية. افتحها من تطبيق بنتارا: <b>لوحة التحكم ← المختبر</b>، أو الصق رمز الدخول.</p><input id="sgTok" class="ltr" placeholder="رمز الدخول" autocomplete="off"><button class="btn primary" id="sgGo">دخول</button><div class="small" id="sgMsg"></div></div></div>
+
 <datalist id="modelList"></datalist>
 <div id="toast"></div>
 
 <script>
+/* ---------- وضع السيرفر: المختبر على سيرفر بنتارا (/lab) ----------
+   المفتاح يبقى في السيرفر، والدخول للمالك فقط، والبيانات تتزامن بين الأجهزة. */
+const SRV=/^\/lab\/?$/.test(location.pathname);
+let srvTok='';try{srvTok=localStorage.getItem('rt_srv')||'';}catch(e){}
+(function(){const m=location.hash.match(/app=([^&]+)/);if(m){srvTok=decodeURIComponent(m[1]);try{localStorage.setItem('rt_srv',srvTok);}catch(e){}history.replaceState(null,'',location.pathname);}})();
+const SYNC_KEYS=['rt_projects','rt_cur','rt_accounts','rt_account','rt_evals','rt_stats','rt_cfg','rt_ui','rt_media'];
+let srvOk=false,srvV=0,srvPushT=null,srvDirty=false;
+function srvHeaders(x){return Object.assign({'Authorization':'Bearer '+srvTok},x||{});}
+function orUrl(path){return SRV?'/api/lab/or/'+path:'https://openrouter.ai/api/v1/'+path;}
+function orHeaders(x){return SRV?srvHeaders(x):Object.assign({'Authorization':'Bearer '+cfg.apiKey,'X-Title':'AI Round Table'},x||{});}
+function hasKey(){return SRV?srvOk:!!cfg.apiKey;}
+function cleanCfg(s){try{const c=JSON.parse(s);c.apiKey='';if(c.gh)c.gh.token='';return JSON.stringify(c);}catch(e){return s;}}
+if(SRV){
+  // سحب البيانات من السيرفر قبل تشغيل المختبر (طلب متزامن مرة وحدة عند الفتح).
+  try{const x=new XMLHttpRequest();x.open('GET','/api/lab/data',false);x.setRequestHeader('Authorization','Bearer '+srvTok);x.send();
+    if(x.status===200){srvOk=true;const d=JSON.parse(x.responseText||'{}');srvV=+d.v||0;
+      const mine=+(localStorage.getItem('rt_sync_v')||0);
+      if(d.keys&&srvV>mine){for(const k of SYNC_KEYS){if(d.keys[k]==null)continue;let v=d.keys[k];
+        if(k==='rt_cfg'){try{const loc=JSON.parse(localStorage.getItem('rt_cfg')||'{}');const c=JSON.parse(v);c.apiKey=loc.apiKey||'';c.gh=Object.assign({},c.gh||{},{token:(loc.gh||{}).token||''});v=JSON.stringify(c);}catch(e){}}
+        localStorage.setItem(k,v);}
+        localStorage.setItem('rt_sync_v',String(srvV));}
+    }}catch(e){}
+  const _set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){_set.call(this,k,v);if(this===localStorage&&srvOk&&SYNC_KEYS.includes(k)){srvDirty=true;clearTimeout(srvPushT);srvPushT=setTimeout(srvPush,2500);}};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&srvDirty)srvPush();else if(document.visibilityState==='visible'&&!srvDirty)srvCheck();});
+}
+async function srvPush(){
+  if(!srvOk)return;clearTimeout(srvPushT);srvDirty=false;
+  const keys={};for(const k of SYNC_KEYS){const v=localStorage.getItem(k);if(v!=null)keys[k]=k==='rt_cfg'?cleanCfg(v):v;}
+  try{const r=await fetch('/api/lab/data',{method:'POST',headers:srvHeaders({'Content-Type':'application/json'}),body:JSON.stringify({keys})});
+    const j=await r.json().catch(()=>({}));if(r.ok&&j.v){srvV=j.v;localStorage.setItem('rt_sync_v',String(j.v));}else{srvDirty=true;}
+  }catch(e){srvDirty=true;}
+}
+async function srvCheck(){
+  try{const r=await fetch('/api/lab/data?head=1',{headers:srvHeaders()});const j=await r.json();
+    if(r.ok&&+j.v>srvV&&!srvDirty&&!(typeof running!=='undefined'&&running)){toast('وصلت تحديثات من جهاز آخر');setTimeout(()=>location.reload(),900);}}catch(e){}
+}
 const $=s=>document.querySelector(s);
 function currentTheme(){const t=document.documentElement.dataset.theme;if(t)return t;return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
 function applyTheme(t){document.documentElement.dataset.theme=t;const b=document.getElementById('themeBtn');if(b){b.textContent=t==='dark'?'☀️':'🌙';b.title=t==='dark'?'الوضع النهاري':'الوضع الليلي';}}
@@ -875,8 +961,8 @@ async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,o
   if(effort&&effort!=='off')body.reasoning=reasoningMax?{max_tokens:reasoningMax}:{effort};
   else if(effort==='off')body.reasoning={enabled:false};
   body.usage={include:true};
-  const go=()=>fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal,
-    headers:{'Authorization':'Bearer '+cfg.apiKey,'Content-Type':'application/json','X-Title':'AI Round Table'},body:JSON.stringify(body)});
+  const go=()=>fetch(orUrl('chat/completions'),{method:'POST',signal,
+    headers:orHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
   let res=await go();
   if(!res.ok&&res.status===400&&body.reasoning&&body.reasoning.enabled===false){delete body.reasoning;res=await go();}
   if(!res.ok){const t=await res.text();let msg=t;try{msg=JSON.parse(t).error.message}catch(e){}throw new Error(res.status+': '+msg);}
@@ -1071,7 +1157,7 @@ function autoContinue(){
 }
 async function resumeFinal(){
   if(running)return;
-  if(!cfg.apiKey){openSettings();toast('أضف مفتاح OpenRouter أولاً');return;}
+  if(!hasKey()){if(SRV){srvGate();return;}openSettings();toast('أضف مفتاح OpenRouter أولاً');return;}
   const note=$('#input').value.trim();
   if(pending.length){toast('المرفقات تُرسل مع زر إرسال، وليس مع إكمال الخلاصة');return;}
   if(note){
@@ -1150,7 +1236,7 @@ function send(){
   if(pending.some(a=>a.kind==='busy')){toast('انتظر حتى تجهز الملفات المرفقة');return;}
   const att=pending.slice();
   if(!t&&!att.length)return;
-  if(!cfg.apiKey){openSettings();toast('أضف مفتاح OpenRouter أولاً');return;}
+  if(!hasKey()){if(SRV){srvGate();return;}openSettings();toast('أضف مفتاح OpenRouter أولاً');return;}
   if(!t)t='أرفقت لكم ملفات، اطّلعوا عليها.';
   inp.value='';autoGrow();pending=[];renderPending();
   const ue={type:'user',name:'أنت',content:t};
@@ -1776,7 +1862,7 @@ function enterAccount(a){
   $('#auth').hidden=true;
   greetState={active:true,dismissed:false,text:''};
   renderAll();setUI();greetUser();
-  if(!cfg.apiKey)setTimeout(()=>{if(account===a&&$('#auth').hidden&&!$('#settings').open)openSettings();},700);
+  if(!SRV&&!cfg.apiKey)setTimeout(()=>{if(account===a&&$('#auth').hidden&&!$('#settings').open)openSettings();},700);
 }
 function showAuth(){
   if(running){toast('أوقف النقاش أولاً');return;}
@@ -1814,7 +1900,7 @@ async function greetUser(){
   const used=myProjects().filter(p=>p.entries.some(e=>e.type==='user'));
   const first=!used.length;
   const fallback=first?`أهلاً بك يا ${me.name} في **المختبر** 🌟 هنا يجتمع خمسة خبراء من الذكاء الاصطناعي على طاولة واحدة، يتناقشون ويدقّقون بعضهم حتى يقدّموا لك إجابة واحدة متفقاً عليها. اطرح أول فكرة لديك الآن وشاهدهم يعملون.`:`أهلاً بعودتك يا ${me.name}! مشاريعك بانتظارك، والطاولة جاهزة لما تريد إكماله.`;
-  if(!cfg.apiKey){set(fallback);return;}
+  if(!hasKey()){set(fallback);return;}
   const facts=['الاسم: '+me.name,'نوع الحساب: '+(me.role==='owner'?'مالك المنصة نفسه':'مستخدم — باقته الحالية: '+(me.plan||'تجربة')),'عدد مرات الدخول: '+me.visits,'تاريخ التسجيل: '+new Date(me.created).toISOString().slice(0,10),'عدد المشاريع التي عمل عليها: '+used.length];
   [...used].sort((a,b)=>b.updated-a.updated).slice(0,5).forEach(p=>{const t=(p.entries.find(e=>e.type==='user')||{}).content||'';const done=p.entries.some(e=>e.type==='final'&&e.done&&!e.failed);facts.push(`- مشروع «${p.name}» (${OUT_LABEL[p.outType||'auto']}، ${done?'اكتملت خلاصته':'لم يكتمل بعد'}، آخر نشاط ${new Date(p.updated).toISOString().slice(0,10)}): ${t.slice(0,160)}`);});
   const ev=evals.filter(e=>e.acct===me.id);if(ev.length)facts.push('متوسط تقييمه للجلسات: '+Math.round(ev.reduce((s,e)=>s+pctOf(e),0)/ev.length)+'%');
@@ -1981,9 +2067,9 @@ $('#recPick').onclick=()=>{applyRecommended(draft);renderMemberCards();$('#sModM
 $('#autoPick').onclick=()=>{if(autoPick(draft)){renderMemberCards();$('#sModModel').value=draft.moderator.model;toast('تم اختيار أحدث النماذج، راجعها ثم احفظ');}};
 $('#showKey').onclick=()=>{const k=$('#sKey');k.type=k.type==='password'?'text':'password';$('#showKey').textContent=k.type==='password'?'إظهار':'إخفاء';};
 $('#testKey').onclick=async()=>{
-  const k=$('#sKey').value.trim();const msg=$('#keyMsg');if(!k){msg.innerHTML='<span class="bad">أدخل المفتاح أولاً.</span>';return;}
+  const k=$('#sKey').value.trim();const msg=$('#keyMsg');if(!k&&!SRV){msg.innerHTML='<span class="bad">أدخل المفتاح أولاً.</span>';return;}
   msg.textContent='جارٍ الاختبار…';
-  try{const r=await fetch('https://openrouter.ai/api/v1/key',{headers:{Authorization:'Bearer '+k}});const j=await r.json();
+  try{const r=SRV?await fetch(orUrl('key'),{headers:srvHeaders()}):await fetch('https://openrouter.ai/api/v1/key',{headers:{Authorization:'Bearer '+k}});const j=await r.json();
     if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);
     const d=j.data||{};msg.innerHTML='<span class="ok">✓ المفتاح صالح.</span> الاستهلاك: $'+(+d.usage||0).toFixed(2)+(d.limit!=null?' من حد $'+d.limit:'');
   }catch(e){msg.innerHTML='<span class="bad">✕ فشل الاختبار: '+esc(e.message)+'</span>';}
@@ -2002,6 +2088,121 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 
 applyUI(false);loadModels();
 if(account)enterAccount(account);else showAuth();
+
+/* ---------- بوابة السيرفر ---------- */
+function srvGate(msg){if(!SRV)return;$('#srvGate').hidden=false;if(msg)$('#sgMsg').textContent=msg;}
+$('#sgGo').onclick=async()=>{const v=$('#sgTok').value.trim();if(!v)return;srvTok=v;try{localStorage.setItem('rt_srv',v);}catch(e){}
+  $('#sgMsg').textContent='جارٍ التحقق…';
+  try{const r=await fetch('/api/lab/data?head=1',{headers:srvHeaders()});if(r.ok){location.reload();}else{$('#sgMsg').textContent='الرمز غير صحيح أو ما عنده صلاحية المالك';}}catch(e){$('#sgMsg').textContent='تعذّر الاتصال بالسيرفر';}};
+if(SRV){
+  if(!srvOk)srvGate(srvTok?'انتهت صلاحية الدخول، افتح المختبر من التطبيق مرة ثانية':'');
+  const k=$('#keyMsg');if(k)k.innerHTML='🔒 المختبر يعمل من سيرفر بنتارا: مفتاح OpenRouter محفوظ في السيرفر ولا يظهر هنا. اضغط «اختبار» لمعرفة الرصيد.';
+}
+
+/* ---------- استوديو الصور والفيديو ---------- */
+(()=>{
+const IMG_MODELS=[
+ ['openai/gpt-image-2','GPT Image 2 · الأرخص ≈ $0.006'],
+ ['black-forest-labs/flux.2-klein-4b','Flux 2 Klein ≈ $0.014'],
+ ['qwen/qwen-image-3','Qwen Image 3 ≈ $0.03'],
+ ['black-forest-labs/flux.2-pro','Flux 2 Pro ≈ $0.03'],
+ ['bytedance-seed/seedream-5-0-lite','Seedream 5 Lite ≈ $0.035'],
+ ['recraft/recraft-v4.1','Recraft 4.1 ≈ $0.035'],
+ ['google/gemini-3.1-flash-image','Gemini 3.1 Flash Image ≈ $0.067'],
+ ['google/gemini-3-pro-image','Gemini 3 Pro Image ≈ $0.134'],
+];
+const VID_FALLBACK=['google/veo-3.1-lite','google/veo-3.1-fast','google/veo-3.1','bytedance-seed/seedance-2.0','openai/sora-2-pro'];
+let vidMeta={},mediaLog=store.get('rt_media',[]);
+function stTab(t){document.querySelectorAll('.stabs [data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===t));
+  $('#stImg').hidden=t!=='img';$('#stVid').hidden=t!=='vid';$('#stCost').hidden=t!=='cost';if(t==='cost')renderCost();}
+document.querySelectorAll('.stabs [data-st]').forEach(b=>b.onclick=()=>stTab(b.dataset.st));
+$('#imgModel').innerHTML=IMG_MODELS.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('');
+function opts(sel,arr,def){sel.innerHTML=arr.map(v=>`<option${String(v)===String(def)?' selected':''}>${esc(v)}</option>`).join('');}
+function fillVid(){const m=vidMeta[$('#vidModel').value]||{};
+  const d=m.supported_durations||[4,6,8],r=m.supported_resolutions||['720p','1080p'],a=m.supported_aspect_ratios||['16:9','9:16'];
+  opts($('#vidDur'),[...d].sort((x,y)=>x-y),d.includes(4)?4:d[0]);opts($('#vidRes'),r,r.includes('720p')?'720p':r[0]);opts($('#vidAsp'),a,a.includes('9:16')?'9:16':a[0]);
+  const p=m.pricing||m.price||null;$('#vidInfo').textContent=p?('السعر المعلن: '+(typeof p==='object'?JSON.stringify(p):p)):'';}
+async function loadVidModels(){
+  if(Object.keys(vidMeta).length)return;
+  try{const r=await fetch(orUrl('videos/models'),{headers:orHeaders()});const j=await r.json();const arr=Array.isArray(j)?j:(j.data||j.models||[]);
+    for(const x of arr){const id=x.id||x.slug||x.model;if(id)vidMeta[id]=x;}}catch(e){}
+  const ids=Object.keys(vidMeta).length?Object.keys(vidMeta).sort():VID_FALLBACK;
+  $('#vidModel').innerHTML=ids.map(v=>`<option>${esc(v)}</option>`).join('');fillVid();}
+$('#vidModel').onchange=fillVid;
+$('#studioBtn').onclick=()=>{if(!hasKey()){if(SRV){srvGate();return;}openSettings();toast('أضف مفتاح OpenRouter أولاً');return;}
+  $('#studio').showModal();loadVidModels();};
+function logMedia(e){mediaLog.unshift(e);mediaLog=mediaLog.slice(0,300);store.set('rt_media',mediaLog);}
+function fmtCost(c){return c==null?'غير معروفة':'$'+(+c).toFixed(c<0.1?4:3);}
+function card(kind,url,o){const el=document.createElement('div');el.className='scard';
+  el.innerHTML=(kind==='img'?`<img src="${url}" alt="">`:`<video src="${url}" controls playsinline></video>`)+
+   `<div class="sm"><b>${fmtCost(o.cost)}${o.perSec?' · '+o.perSec:''}</b><span>${esc(o.model)} · ${o.secs} ث للإنشاء</span><span>${esc(o.prompt.slice(0,90))}</span><a class="btn sm" download="${kind==='img'?'pentara-image.png':'pentara-video.mp4'}" href="${url}">⤓ تحميل</a></div>`;
+  $('#stOut').prepend(el);}
+function msg(t){$('#stMsg').textContent=t;}
+$('#imgGo').onclick=async()=>{
+  const model=$('#imgModel').value,prompt=$('#imgPrompt').value.trim();if(!prompt){msg('اكتب وصف الصورة');return;}
+  const b=$('#imgGo');b.disabled=true;const t0=Date.now();msg('جارٍ إنشاء الصورة…');
+  try{const body={model,prompt,n:1};const sz=$('#imgSize').value;if(sz)body.size=sz;
+    const r=await fetch(orUrl('images'),{method:'POST',headers:orHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+    const it=(j.data||[])[0];if(!it||!it.b64_json)throw new Error('ما رجعت صورة من النموذج');
+    const url='data:'+(it.media_type||'image/png')+';base64,'+it.b64_json;const secs=Math.round((Date.now()-t0)/1000);
+    const cost=j.usage&&j.usage.cost!=null?+j.usage.cost:null;
+    card('img',url,{cost,model,secs,prompt});logMedia({t:'img',model,cost,secs,ok:1,ts:Date.now(),prompt:prompt.slice(0,120),opt:sz||''});
+    msg('✓ اكتملت الصورة · التكلفة '+fmtCost(cost));
+  }catch(e){msg('✕ تعذّر إنشاء الصورة: '+e.message);logMedia({t:'img',model,cost:null,secs:Math.round((Date.now()-t0)/1000),ok:0,ts:Date.now(),prompt:prompt.slice(0,120),err:String(e.message).slice(0,160)});}
+  finally{b.disabled=false;}};
+$('#vidGo').onclick=async()=>{
+  const model=$('#vidModel').value,prompt=$('#vidPrompt').value.trim();if(!prompt){msg('اكتب وصف الفيديو');return;}
+  const dur=+$('#vidDur').value,res=$('#vidRes').value,asp=$('#vidAsp').value,audio=$('#vidAudio').value==='1';
+  const b=$('#vidGo');b.disabled=true;const t0=Date.now();let timer=null;
+  const tick=s=>msg(s+' · مضى '+Math.round((Date.now()-t0)/1000)+' ث (الفيديو ياخذ عادة 1–5 دقائق، خلّ النافذة مفتوحة)');
+  try{msg('جارٍ إرسال الطلب…');
+    const r=await fetch(orUrl('videos'),{method:'POST',headers:orHeaders({'Content-Type':'application/json'}),body:JSON.stringify({model,prompt,duration:dur,resolution:res,aspect_ratio:asp,generate_audio:audio})});
+    let j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+    const id=j.id;if(!id)throw new Error('ما رجع رقم الطلب');
+    let st=j.status||'pending';timer=setInterval(()=>tick(st==='in_progress'?'جارٍ الإنشاء':'في الانتظار'),1000);
+    for(let i=0;i<120&&!['completed','failed','cancelled','expired'].includes(st);i++){
+      await new Promise(res=>setTimeout(res,10000));
+      const p=await fetch(orUrl('videos/'+encodeURIComponent(id)),{headers:orHeaders()});j=await p.json().catch(()=>({}));
+      if(p.ok)st=j.status||st;}
+    clearInterval(timer);
+    if(st!=='completed')throw new Error(j.error||('حالة الطلب: '+st));
+    msg('جارٍ تحميل الفيديو…');
+    const c=await fetch(orUrl('videos/'+encodeURIComponent(id)+'/content?index=0'),{headers:orHeaders()});
+    if(!c.ok)throw new Error('تعذّر تحميل الفيديو ('+c.status+')');
+    const url=URL.createObjectURL(await c.blob());const secs=Math.round((Date.now()-t0)/1000);
+    const cost=j.usage&&j.usage.cost!=null?+j.usage.cost:null;const perSec=cost!=null&&dur?'$'+(cost/dur).toFixed(3)+'/ث':'';
+    card('vid',url,{cost,model,secs,prompt,perSec});
+    logMedia({t:'vid',model,cost,secs,ok:1,ts:Date.now(),prompt:prompt.slice(0,120),opt:`${dur}ث ${res} ${asp}${audio?' صوت':''}`,dur});
+    msg('✓ اكتمل الفيديو · التكلفة '+fmtCost(cost)+(perSec?' ('+perSec+')':''));
+  }catch(e){clearInterval(timer);msg('✕ تعذّر إنشاء الفيديو: '+e.message);
+    logMedia({t:'vid',model,cost:null,secs:Math.round((Date.now()-t0)/1000),ok:0,ts:Date.now(),prompt:prompt.slice(0,120),opt:`${dur}ث ${res} ${asp}`,err:String(e.message).slice(0,160)});}
+  finally{b.disabled=false;}};
+function renderCost(){
+  const ok=mediaLog.filter(e=>e.ok);if(!mediaLog.length){$('#costTable').innerHTML='<div class="small">ما فيه تجارب للحين. أنشئ صورة أو فيديو وتظهر تكلفتها هنا.</div>';return;}
+  const g={};for(const e of ok){const k=e.t+'|'+e.model+(e.t==='vid'?'|'+(e.opt||''):'');(g[k]=g[k]||[]).push(e);}
+  const rows=Object.entries(g).map(([k,a])=>{const [t,m,o]=k.split('|');const cs=a.filter(x=>x.cost!=null).map(x=>x.cost);const avg=cs.length?cs.reduce((s,x)=>s+x,0)/cs.length:null;
+    const secs=Math.round(a.reduce((s,x)=>s+x.secs,0)/a.length);const per=t==='vid'&&avg!=null&&a[0].dur?' ($'+(avg/a[0].dur).toFixed(3)+'/ث)':'';
+    return `<tr><td>${t==='img'?'🖼 صورة':'🎬 فيديو'}</td><td class="ltr">${esc(m)}</td><td>${esc(o||'')}</td><td>${a.length}</td><td><b>${fmtCost(avg)}</b>${per}</td><td>${avg==null?'—':(avg*3.75).toFixed(2)+' ر.س'}</td><td>${secs} ث</td></tr>`;}).join('');
+  const total=ok.reduce((s,x)=>s+(x.cost||0),0),fails=mediaLog.length-ok.length;
+  $('#costTable').innerHTML=`<table class="ctab"><tr><th>النوع</th><th>النموذج</th><th>الإعداد</th><th>تجارب</th><th>متوسط التكلفة</th><th>بالريال</th><th>المدة</th></tr>${rows}</table><div class="small">إجمالي ما صُرف على التجارب: <b>$${total.toFixed(3)}</b>${fails?' · محاولات فاشلة: '+fails+' (OpenRouter لا يحاسب على الفاشلة)':''}</div>`;}
+$('#costClear').onclick=()=>{if(!confirm('مسح سجل تكاليف الصور والفيديو؟'))return;mediaLog=[];store.set('rt_media',mediaLog);renderCost();};
+})();
+
+/* ---------- نقل كل البيانات ---------- */
+$('#bkExport').onclick=()=>{const keys={};for(const k of SYNC_KEYS){const v=localStorage.getItem(k);if(v!=null)keys[k]=k==='rt_cfg'?cleanCfg(v):v;}
+  const blob=new Blob([JSON.stringify({pentaraLab:1,at:new Date().toISOString(),keys})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pentara-lab-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('تم تصدير النسخة');};
+$('#bkImport').onclick=()=>$('#bkFile').click();
+$('#bkFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d.pentaraLab||!d.keys)throw 0;
+    if(!confirm('استيراد النسخة يستبدل مشاريع وتقييمات هذي النسخة من المختبر. متأكد؟'))return;
+    for(const k of SYNC_KEYS){if(d.keys[k]==null)continue;let v=d.keys[k];
+      if(k==='rt_cfg'){try{const loc=JSON.parse(localStorage.getItem('rt_cfg')||'{}');const c=JSON.parse(v);c.apiKey=loc.apiKey||'';c.gh=Object.assign({},c.gh||{},{token:(loc.gh||{}).token||''});v=JSON.stringify(c);}catch(err){}}
+      localStorage.setItem(k,v);}
+    if(SRV)await srvPush();toast('تم الاستيراد، جارٍ إعادة التحميل');setTimeout(()=>location.reload(),800);
+  }catch(err){toast('الملف غير صالح أو ليس نسخة من المختبر');}
+  e.target.value='';};
 </script>
 </body>
 </html>
