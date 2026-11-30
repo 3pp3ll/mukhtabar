@@ -385,7 +385,7 @@ body:not(.owner) [data-owner]{display:none!important}
           <span class="sp"></span>
           <span class="small">نوع المخرج:</span><select id="outSel" title="نوع المخرج"><option value="auto">تلقائي</option><option value="web">صفحة إلكترونية</option><option value="app">تطبيق ويب</option><option value="mvp">نسخة أولية MVP</option><option value="flutter">تطبيق Flutter</option><option value="text">نصوص وتحليل</option><option value="plan">خطة عمل</option><option value="research">بحث ودراسة</option><option value="study">دراسة جدوى ومالية</option></select>
         </div>
-        <div class="resume" id="resumeBar" hidden><span>⏸ انقطعت الجلسة قبل اكتمال الخلاصة. النقاش محفوظ، ويمكن كتابة الخلاصة الآن بدون إعادته. وإذا أردت تعديلاً (مثل الألوان)، اكتبه في الخانة ثم اضغط الزر.</span><button class="btn sm primary" id="resumeBtn" type="button">↻ أكمل إلى الخلاصة</button></div>
+        <div class="resume" id="resumeBar" hidden><span>⏸ انقطعت الجلسة قبل اكتمال الخلاصة. النقاش محفوظ، ويمكن كتابة الخلاصة الآن بدون إعادته. وإذا أردت تعديلاً (مثل الألوان)، اكتبه في الخانة ثم اضغط الزر.</span><button class="btn sm primary" id="resumeBtn" type="button">↻ أكمل الخلاصة</button></div>
         <div class="pending" id="pending"></div>
         <div class="cbox">
           <button class="btn attach" id="attachBtn" type="button" title="إرفاق ملفات: صور، فيديو، PDF، Excel، ملفات برمجية">＋</button>
@@ -878,8 +878,8 @@ function addEntry(e){
 }
 const thinkMap=new WeakMap();
 function bodyHTML(e){
-  if(e.content)return md(e.content)+(e.type==='final'&&!e.done&&!e.failed&&!running?'<p><em>⏸ انقطعت كتابة الخلاصة هنا. استخدم زر «أكمل إلى الخلاصة» بالأسفل.</em></p>':'');
-  if(e.type==='final'&&!e.done&&!running)return '<em>⏸ انقطعت كتابة الخلاصة قبل أن تبدأ. استخدم زر «أكمل إلى الخلاصة» بالأسفل.</em>';
+  if(e.content)return md(e.content)+(e.type==='final'&&!e.done&&!e.failed&&!running?'<p><em>⏸ انقطعت كتابة الخلاصة هنا. استخدم زر «أكمل الخلاصة» بالأسفل.</em></p>':'');
+  if(e.type==='final'&&!e.done&&!running)return '<em>⏸ انقطعت كتابة الخلاصة قبل أن تبدأ. استخدم زر «أكمل الخلاصة» بالأسفل.</em>';
   if(e.type==='final'&&e.done&&!running)return '<em>'+EMPTY_FINAL+'</em>';
   const n=thinkMap.get(e);
   return '<span class="typing"><i></i><i></i><i></i></span>'+(n?'<span class="think">🧠 يفكّر الآن… ('+n.toLocaleString('en')+' حرفاً من التفكير)</span>':'');
@@ -1125,9 +1125,9 @@ const finalModel=()=>(['flutter','mvp','web','app'].includes(cur.outType)&&cfg.m
 const finalSilence=()=>Math.min(300000,180000+Math.floor(transcriptText().length/2000)*1000);
 const finalMax=()=>cur.outType==='flutter'?Math.max(cfg.finalMaxTokens,32000):cur.outType==='mvp'?Math.max(cfg.finalMaxTokens,24000):cfg.finalMaxTokens;
 const finalThink=()=>Math.max(1024,Math.min(8000,Math.floor(finalMax()/4)));
-const EMPTY_FINAL='⚠️ انتهى رد رئيس الجلسة بدون أي نص (غالباً استهلك التفكير كل الحد المسموح). لا تُعِد المحاولة بنفس النموذج: غيّر نموذج رئيس الجلسة من الإعدادات (مثل anthropic/claude-opus-5.5)، ثم اضغط «↻ أكمل إلى الخلاصة».';
+const EMPTY_FINAL='⚠️ انتهى رد رئيس الجلسة بدون أي نص (غالباً استهلك التفكير كل الحد المسموح). لا تُعِد المحاولة بنفس النموذج: غيّر نموذج رئيس الجلسة من الإعدادات (مثل anthropic/claude-opus-5.5)، ثم اضغط «↻ أكمل الخلاصة».';
 const ERRHINT='\n\n🧾 التفاصيل في: الإعدادات ← سجل الأخطاء.';
-const SILENT_FINAL='⏱ توقفت الخلاصة لأن الاتصال بالنموذج انقطع: ما وصل منه أي شيء (لا نص ولا إشارة معالجة) لمدة 3 دقائق أو أكثر. غالباً عطل مؤقت عند المزوّد؛ اضغط «↻ أكمل إلى الخلاصة» للمحاولة مرة ثانية، ولو تكرر غيّر نموذج الخلاصة من الإعدادات.';
+const SILENT_FINAL='⏱ توقفت الخلاصة لأن الاتصال بالنموذج انقطع: ما وصل منه أي شيء (لا نص ولا إشارة معالجة) لمدة 3 دقائق أو أكثر. غالباً عطل مؤقت عند المزوّد؛ اضغط «↻ أكمل الخلاصة» للمحاولة مرة ثانية، ولو تكرر غيّر نموذج الخلاصة من الإعدادات.';
 const FINAL_SILENCE=120000;
 function silenceGuard(parent,ms){
   const c=new AbortController();const g={signal:c.signal,silent:false,t:null};
@@ -1180,11 +1180,11 @@ async function securityAudit(sig,src){
   const el=addEntry(e);
   const g=silenceGuard(sig,finalSilence());const sd=streamInto(e);const tr=thinkInto(e);
   try{
-    const req={model:secModel(),signal:g.signal,maxTokens:finalMax()+6000,effort:'high',reasoningMax:Math.min(16000,finalThink()*2),onDelta:t=>{g.got();sd(t);},onReason:tr,onAlive:g.ping,system:SEC_SYSTEM,user:secPrompt(src)};
+    const req={model:secModel(),signal:g.signal,maxTokens:Math.max(64000,finalMax()+6000),effort:'high',reasoningMax:Math.min(16000,finalThink()*2),onDelta:t=>{g.got();sd(t);},onReason:tr,onAlive:g.ping,system:SEC_SYSTEM,user:secPrompt(src)};
     let out=await ask(req);
     if(!String(out||'').trim()&&!sig.aborted){toast('المدقق صرف الحد في التفكير؛ نعيد الفحص بتفكير أقل…');e.content='';refresh(e);out=await ask(Object.assign({},req,{effort:'low',reasoningMax:4000}));}
-    if(!String(out||'').trim()){e.content='⚠️ انتهى رد المدقق الأمني بدون نص. الخلاصة اللي قبله ما زالت صالحة، لكنها ما انفحصت. غيّر نموذج المدقق من الإعدادات ثم اضغط «↻ أكمل إلى الخلاصة».';e.failed=true;}
-    else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصل الفحص الأمني للحد قبل أن يكتمل. اضغط «↻ أكمل إلى الخلاصة» لإكماله.');}
+    if(!String(out||'').trim()){e.content='⚠️ انتهى رد المدقق الأمني بدون نص. الخلاصة اللي قبله ما زالت صالحة، لكنها ما انفحصت. غيّر نموذج المدقق من الإعدادات ثم اضغط «↻ أكمل الخلاصة».';e.failed=true;}
+    else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصل الفحص الأمني للحد قبل أن يكتمل. اضغط «↻ أكمل الخلاصة» لإكماله.');}
     else{e.done=true;cur.tested=false;cur.verified=false;toast('🛡 اكتمل الفحص الأمني');}
   }catch(err){
     if(err.name==='AbortError'&&g.silent&&!String(e.content||'').trim()){e.content=SILENT_FINAL;e.failed=true;}
@@ -1217,7 +1217,7 @@ async function finalize(sig){
       out=await ask(Object.assign({},req,o));
     }
     if(String(out||'').trim()){cur.tested=false;cur.verified=false;}
-    if(!String(out||'').trim()){e.content=EMPTY_FINAL+(lastCall.out?'\n\n(استهلك '+lastCall.out.toLocaleString('en')+' رمزاً'+(lastCall.think?'، منها '+lastCall.think.toLocaleString('en')+' في التفكير المخفي':'')+(lastCall.finish?' — سبب التوقف: '+lastCall.finish:'')+')':'')+ERRHINT;e.failed=true;}else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصلت الخلاصة للحد قبل أن تكتمل. اضغط «↻ أكمل إلى الخلاصة» لإكمالها من نفس النقطة.');}
+    if(!String(out||'').trim()){e.content=EMPTY_FINAL+(lastCall.out?'\n\n(استهلك '+lastCall.out.toLocaleString('en')+' رمزاً'+(lastCall.think?'، منها '+lastCall.think.toLocaleString('en')+' في التفكير المخفي':'')+(lastCall.finish?' — سبب التوقف: '+lastCall.finish:'')+')':'')+ERRHINT;e.failed=true;}else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصلت الخلاصة للحد قبل أن تكتمل. اضغط «↻ أكمل الخلاصة» لإكمالها من نفس النقطة.');}
     else e.done=true;
   }catch(err){
     if(err.name==='AbortError'&&g.silent&&!String(e.content||'').trim()){e.content=SILENT_FINAL+ERRHINT;e.failed=true;errLog({kind:'انقطاع (لا نشاط من الاتصال)',model:e.model});}
@@ -1239,7 +1239,7 @@ function autoContinue(){
   let fe=null;
   for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='user')break;if(x.type==='final'){fe=x;break;}}
   if(!fe||fe.failed||!String(fe.content||'').trim())return; // فشل حقيقي: يحتاج تدخلك
-  if(autoTries>=4){toast('أكمل المختبر الخلاصة 4 مرات وما زالت ناقصة. اضغط «أكمل إلى الخلاصة» يدوياً.');return;}
+  if(autoTries>=4){toast('أكمل المختبر الخلاصة 4 مرات وما زالت ناقصة. اضغط «أكمل الخلاصة» يدوياً.');return;}
   autoTries++;
   const done=extractFiles(fe.content).length,total=plannedFiles(fe.content);
   toast('↻ الوضع التلقائي: إكمال الخلاصة (محاولة '+autoTries+')'+(total?' — جاهز '+done+' من '+total+' ملفات':''));
@@ -1272,7 +1272,7 @@ async function resumeFinal(){
       refresh(fe);setSpeaking('__mod',true);
       const onD=streamInto(fe);const g2=silenceGuard(sig,finalSilence());fe.model=fe.sec?secModel():finalModel();
       try{
-        await ask({model:fe.sec?secModel():finalModel(),signal:g2.signal,maxTokens:fe.sec?finalMax()+6000:finalMax(),effort:fe.sec?'low':(isCode()?'off':cfg.finalEffort),reasoningMax:fe.sec?4000:(isCode()?0:finalThink()),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:fe.sec?SEC_SYSTEM:modSystem(),
+        await ask({model:fe.sec?secModel():finalModel(),signal:g2.signal,maxTokens:fe.sec?Math.max(64000,finalMax()+6000):finalMax(),effort:fe.sec?'low':(isCode()?'off':cfg.finalEffort),reasoningMax:fe.sec?4000:(isCode()?0:finalThink()),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:fe.sec?SEC_SYSTEM:modSystem(),
           user:(fe.sec&&secSrc?secPrompt(secSrc.content):tx+'\n\n---\n'+finalPrompt())+'\n\n---\nملاحظة مهمة: كنت تكتب هذه الخلاصة وانقطعت الكتابة. هذه نهاية ما كتبته حتى الآن:\n<<<\n'+partial.slice(-8000)+'\n>>>\nأكمل الكتابة من النقطة التي توقفت عندها بالضبط، ولا تكرر أي جزء مكتوب، ولا تكتب أي مقدمة أو تعليق. إذا توقفت داخل كتلة كود فأكمل الكود مباشرة من نفس السطر.'});
         if(lastCall.finish==='length'||fencesOpen(fe.content)){fe.cut=true;fe.done=false;}else{fe.done=true;fe.cut=false;}
         cur.tested=false;cur.verified=false;
@@ -1966,7 +1966,7 @@ const GUIDE=[
   ['⚙','الإعدادات','مفتاح OpenRouter، وGitHub، وعدد الجولات.'],
   ['A','حسابي','الحرف الأول من اسمك: بيانات الحساب وتبديله.'],
   ['■','إيقاف','يظهر أثناء النقاش فقط، ويوقفه فوراً لتوفير التكلفة.'],
-  ['↻','أكمل إلى الخلاصة','يظهر عند انقطاع جلسة: يكتب الخلاصة فقط بدون إعادة النقاش.'],
+  ['↻','أكمل الخلاصة','يظهر عند انقطاع جلسة: يكتب الخلاصة فقط بدون إعادة النقاش.'],
   ['⬆','حفظ في GitHub','تحت الخلاصة: يرفع الملفات للمستودع ويبدأ البناء.'],
   ['⬇','تنزيل الملفات ZIP','تحت الخلاصة: ملفات المشروع مضغوطة.'],
   ['🔄','حالة البناء','تحت الخلاصة: نتيجة بناء التطبيق في GitHub.'],
@@ -2145,7 +2145,7 @@ const HELP=[
 <li>قسّم التطبيق إلى <b>دفعات صغيرة</b> (ملفات محددة في كل رسالة) في نفس المشروع، بدل طلبه دفعة واحدة.</li>
 <li>أرفق ملف المرجع (الألوان والخطوط والشاشات) مع كل دفعة.</li>
 <li>جولتان تكفي للدفعات التنفيذية، وتفكير الأعضاء «منخفض»، وتفكير رئيس الجلسة «بدون».</li>
-<li>إذا انقطعت الخلاصة يظهر زر <b>«↻ أكمل إلى الخلاصة»</b> ويكمل من نفس السطر.</li>
+<li>إذا انقطعت الخلاصة يظهر زر <b>«↻ أكمل الخلاصة»</b> ويكمل من نفس السطر.</li>
 <li>بعد الحفظ في GitHub اضغط <b>«🔄 حالة البناء»</b>: عند النجاح يرتفع المستوى إلى «مُختبَر».</li></ul>
 <h4>أيقونة التطبيق واسمه</h4><ul><li>ضع ملفات الأيقونة في <code>assets/launcher</code> واسم التطبيق في <code>assets/launcher/label.txt</code>، ويطبّقها البناء تلقائياً.</li></ul>`},
   {id:'ready',title:'الجاهزية',html:`<h4>مستويات الجاهزية</h4><ol>
