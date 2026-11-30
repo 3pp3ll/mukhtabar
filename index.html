@@ -1653,7 +1653,7 @@ function fmtDate(d){try{return new Date(d).toLocaleString('ar',{calendar:'gregor
 // الدرجة من 5 لكل معيار؛ التقييمات القديمة (✓/✕) تُحسب ✓=5 و✕=0.
 const crit=e=>Array.isArray(e.scores)?e.scores.map(x=>+x||0):(Array.isArray(e.checks)?e.checks.map(c=>c?5:0):[]);
 const scoreOf=e=>crit(e).reduce((a,b)=>a+b,0);
-const maxOf=e=>crit(e).length*5;
+const maxOf=e=>Array.isArray(e.scores)?e.scores.filter(x=>+x>0).length*5:crit(e).length*5;
 const pctOf=e=>maxOf(e)?scoreOf(e)/maxOf(e)*100:0;
 const pillCls=p=>p>=80?'pill':p>=60?'pill mid':'pill low';
 const myEvals=()=>isOwner()?evals:evals.filter(e=>account&&e.acct===account.id);
@@ -1713,7 +1713,8 @@ function newEvalHTML(){
   const st=sessionSnapshot();
   return `<div class="card"><h4>بيانات الجلسة الحالية (تُسجَّل تلقائياً)</h4>${entries.length?snapHTML(st):'<div class="empty">لا توجد جلسة حالية. شغّل نقاشاً أولاً ثم قيّمه هنا.</div>'}</div>
   <div class="card"><h4>التقييم العام</h4>
-    <div class="stars" id="evStars">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" title="${n} من 5">★</button>`).join('')}</div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="stars" id="evStars" aria-label="التقييم العام">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" tabindex="-1" disabled style="cursor:default">★</button>`).join('')}</div><b id="evAvg">—</b></div>
+    <div class="small">يُحسب تلقائياً من متوسط درجات المعايير تحت. المعيار اللي تتركه «—» يعني لا ينطبق، وما يدخل في الحساب.</div>
     <label class="f" style="margin-top:12px;max-width:280px">هل ستستخدم النتيجة؟<select id="evUse"><option value="">— اختر —</option><option value="yes">نعم، كما هي</option><option value="edit">نعم، بعد تعديلات</option><option value="no">لا</option></select></label>
   </div>
   <div class="card"><h4>معايير التقييم</h4>
@@ -1732,12 +1733,13 @@ function wireNewEval(){
   let stars=0;
   const sb=[...document.querySelectorAll('#evStars button')];
   const paint=()=>sb.forEach(b=>b.classList.toggle('on',+b.dataset.n<=stars));
-  sb.forEach(b=>b.onclick=()=>{stars=+b.dataset.n;paint();});
-  const upd=()=>$('#evScore').textContent=boxes.reduce((a,b)=>a+(+b.value||0),0)+'/'+CRITERIA.length*5;
+  const upd=()=>{const v=boxes.map(b=>+b.value||0).filter(x=>x>0);const sum=v.reduce((a,b)=>a+b,0);
+    const av=v.length?sum/v.length:0;stars=v.length?Math.max(1,Math.round(av)):0;paint();
+    $('#evAvg').textContent=v.length?av.toFixed(1)+' من 5':'—';$('#evScore').textContent=sum+'/'+(v.length*5||CRITERIA.length*5);};
   boxes.forEach(b=>b.onchange=upd);
   $('#evSave').onclick=()=>{
     const name=$('#evName').value.trim();if(!name){toast('اكتب تسمية للتقييم');$('#evName').focus();return;}
-    if(!stars){toast('اختر التقييم العام بالنجوم');return;}
+    if(!stars){toast('قيّم معياراً واحداً على الأقل');return;}
     const e={id:Date.now(),name,date:new Date().toISOString(),acct:account?account.id:null,stars,use:$('#evUse').value,verification:$('#evVerified').value,scores:boxes.map(b=>+b.value||0),reasons:reasons.map(r=>r.value.trim()),checks:boxes.map(b=>(+b.value||0)>=4),note:$('#evNote').value.trim(),stats:sessionSnapshot()};
     evals.push(e);saveEvals();toast('تم حفظ التقييم');openLab('analysis');
   };
@@ -1762,7 +1764,7 @@ function analysisHTML(){
   const avgP=avg(L.map(pctOf)),avgCost=avg(L.map(e=>e.stats.cost||0)),avgMs=avg(L.map(e=>e.stats.ms||0));
   const starred=L.filter(e=>e.stars),avgStars=starred.length?avg(starred.map(e=>e.stars)):0;
   const used=L.filter(e=>e.use),useYes=used.length?used.filter(e=>e.use!=='no').length/used.length:null;
-  const rates=CRITERIA.map((c,i)=>{const has=L.filter(e=>crit(e).length>i);return {c,n:has.length,r:has.length?avg(has.map(e=>crit(e)[i]/5)):0};}).filter(x=>x.n);
+  const rates=CRITERIA.map((c,i)=>{const has=L.filter(e=>crit(e).length>i&&!(Array.isArray(e.scores)&&!(+e.scores[i])));return {c,n:has.length,r:has.length?avg(has.map(e=>crit(e)[i]/5)):0};}).filter(x=>x.n);
   const sorted=[...rates].sort((a,b)=>a.r-b.r);
   const best=[...L].sort((a,b)=>pctOf(b)-pctOf(a)||(b.stars||0)-(a.stars||0)||(a.stats.cost||0)-(b.stats.cost||0))[0];
   const groups={};L.forEach(e=>{const k=e.stats.moderator||'—';(groups[k]=groups[k]||[]).push(e);});
