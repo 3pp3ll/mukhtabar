@@ -443,7 +443,7 @@ body:not(.owner) [data-owner]{display:none!important}
       <div class="row">
         <label class="f">الاسم<input type="text" id="sModName"></label>
         <label class="f">النموذج<input type="text" id="sModModel" class="ltr" list="modelList"></label>
-        <label class="f">نموذج الخلاصة للكود (Flutter وتطبيق الويب والصفحات) — فارغ = نفس النموذج<input type="text" id="sModCode" class="ltr" list="modelList" placeholder="anthropic/claude-sonnet-5.5"></label>
+        <label class="f">نموذج الخلاصة للكود (Flutter وتطبيق الويب والصفحات) — فارغ = نفس النموذج<input type="text" id="sModCode" class="ltr" list="modelList" placeholder="anthropic/claude-opus-5.5"></label>
       </div>
       <label class="f" style="margin-top:10px">الوصف (دوره وطريقة عمله)<textarea id="sModRole" rows="4"></textarea></label>
     </fieldset>
@@ -776,7 +776,7 @@ const DEFAULT_CFG={
     {id:'deepseek',name:'DeepSeek',alias:'المدقق',icon:'🔍',model:'deepseek/deepseek-v4-pro-0813',color:'#4d6bfe',on:true,
      role:'المدقق المنطقي: يراجع الحسابات والمنطق والكود خطوة بخطوة، ويقترح دائماً الحل الأبسط والأقل تكلفة في التنفيذ.'}
   ],
-  moderator:{name:'رئيس الجلسة',model:'anthropic/claude-opus-5.5',codeModel:'anthropic/claude-sonnet-5.5',color:'#a16207',
+  moderator:{name:'رئيس الجلسة',model:'anthropic/claude-opus-5.5',codeModel:'anthropic/claude-opus-5.5',color:'#a16207',
    role:'رئيس جلسة محايد وخبير: يدير النقاش ولا ينحاز لأي عضو. بعد كل جولة يقيّم مدى التوافق ويحدد النقاط الخلافية التي يجب حسمها. في النهاية يدمج أفضل ما اتفق عليه الأعضاء في إجابة واحدة كاملة، وعند الخلاف يرجّح الحجة الأقوى لا رأي الأغلبية. عند طلب داشبورد أو واجهة يكتب ملف HTML احترافياً كاملاً يعمل مباشرة: تصميم نظيف، مؤشرات أداء (KPIs) واضحة في الأعلى، رسوم بيانية مناسبة لنوع كل بيان، فلاتر تفاعلية، ودعم كامل للعربية واتجاه RTL.'}
 };
 let cfg=Object.assign(JSON.parse(JSON.stringify(DEFAULT_CFG)),store.get('rt_cfg',{}));
@@ -787,6 +787,7 @@ if(cfg.preset!==PRESET){applyRecommended(cfg);store.set('rt_cfg',cfg);}
 if(!cfg.dsAdded){if(!cfg.members.some(m=>m.id==='deepseek')&&cfg.members.length<6){const d=DEFAULT_CFG.members.find(m=>m.id==='deepseek');cfg.members.push(JSON.parse(JSON.stringify(d)));}cfg.dsAdded=true;store.set('rt_cfg',cfg);}
 if(!cfg.moderator.role){cfg.moderator.role=DEFAULT_CFG.moderator.role;store.set('rt_cfg',cfg);}
 if(!cfg.modCode){if(cfg.moderator.codeModel==null)cfg.moderator.codeModel='anthropic/claude-sonnet-5.5';cfg.modCode=true;store.set('rt_cfg',cfg);}
+if(!cfg.codeOpus){if(cfg.moderator.codeModel==='anthropic/claude-sonnet-5.5')cfg.moderator.codeModel='anthropic/claude-opus-5.5';cfg.codeOpus=true;store.set('rt_cfg',cfg);}
 if(!cfg.modOpus){if(cfg.moderator.model==='anthropic/claude-fable-5.2')cfg.moderator.model='anthropic/claude-opus-5.5';cfg.modOpus=true;store.set('rt_cfg',cfg);}
 let projects=store.get('rt_projects',null);
 if(!Array.isArray(projects)||!projects.length){projects=[{id:'p'+Date.now(),name:'المشروع الأول',entries:store.get('rt_session',[]),stats:Object.assign(newStats(),store.get('rt_stats',{})),outType:'auto',updated:Date.now()}];}
@@ -1089,7 +1090,7 @@ async function speak(m,r,snap,focus,sig,fix){
 async function moderatorCheck(r,sig){
   setSpeaking('__mod',true);
   try{
-    const out=await callModel({model:cfg.moderator.model,signal:sig,maxTokens:2000,effort:'low',messages:[
+    const out=await callModel({model:cfg.moderator.model,signal:sig,maxTokens:4000,effort:'low',messages:[
       {role:'system',content:modSystem()},
       {role:'user',content:transcriptText()+`\n\n---\nانتهت الجولة ${r}. قيّم مدى توافق الأعضاء على إجابة واحدة. أعد JSON فقط دون أي نص آخر بهذا الشكل:\n{"consensus": true أو false, "agreed": ["نقاط متفق عليها باختصار"], "open": ["نقاط ما زالت خلافية باختصار"], "next_focus": "ما يجب أن تركّز عليه الجولة القادمة لحسم الخلاف"}`}]});
     const j=parseJSON(out);if(!j)return null;
@@ -1207,8 +1208,9 @@ async function finalize(sig){
     // لو صرف النموذج الحد كله في التفكير المخفي: محاولات تلقائية متدرجة (مثل سيرفر بنتارا).
     const tries=[
       ...(isCode()?[]:[['بدون تفكير',{effort:'off',reasoningMax:0}]]),
+      // Opus يلتزم بسقف التفكير؛ Sonnet 5.5 مع المدخلات الضخمة يتجاهله، فننتقل له أولاً.
+      ...(finalModel()!=='anthropic/claude-opus-5.5'?[['بنموذج Opus 5.5',{model:'anthropic/claude-opus-5.5',effort:'low',reasoningMax:2000,maxTokens:Math.max(64000,finalMax()*2)}]]:[]),
       ['بتفكير قليل وحد مضاعف',{effort:'low',reasoningMax:2000,maxTokens:Math.max(64000,finalMax()*2)}],
-      ['بنموذج رئيس الجلسة الأساسي',{model:cfg.moderator.model||'anthropic/claude-opus-5.5',effort:'low',reasoningMax:2000,maxTokens:Math.max(64000,finalMax()*2)}],
     ];
     for(const [label,o] of tries){
       if(String(out||'').trim()||sig.aborted)break;
