@@ -461,6 +461,8 @@ body:not(.owner) [data-owner]{display:none!important}
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="sAutoFinish"> الوضع التلقائي: إذا انقطعت الخلاصة يكملها المختبر بنفسه حتى آخر ملف (حتى 4 مرات)، مع تنبيه عند جاهزية كل ملف</label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="sAudit"> فلتر الإجماع الخاطئ: يدقّق رئيس الجلسة النتيجة قبل الخلاصة، ويفرض جولة تصحيح بطريقة يحددها إذا وجد خطأً</label>
       <label class="f" style="margin-top:8px;max-width:220px">أقصى جولات تصحيح<input type="number" id="sAuditRounds" min="1" max="3"></label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="sSecOn"> 🛡 المدقق الأمني: بعد خلاصة الكود (Flutter وتطبيق الويب والصفحات) يفحص الثغرات ويصلحها داخل الكود، ويضيف جدولاً بكل ثغرة وكيف انقفلت</label>
+      <label class="f" style="margin-top:8px">نموذج المدقق الأمني<input type="text" id="sSecModel" class="ltr" list="modelList" placeholder="anthropic/claude-opus-5.5"></label>
     </fieldset>
     <fieldset>
       <legend>نقل البيانات بين نسخ المختبر</legend>
@@ -754,7 +756,7 @@ const store={
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
 const DEFAULT_CFG={
-  apiKey:'',rounds:3,maxTokens:6000,finalMaxTokens:16000,temperature:0.7,effort:'low',finalEffort:'medium',gh:{token:'',repo:'',branch:''},autoStop:true,autoFinish:true,auditOn:true,auditRounds:1,autoPicked:false,
+  apiKey:'',rounds:3,maxTokens:6000,finalMaxTokens:16000,temperature:0.7,effort:'low',finalEffort:'medium',gh:{token:'',repo:'',branch:''},autoStop:true,autoFinish:true,auditOn:true,auditRounds:1,secOn:true,secModel:'anthropic/claude-opus-5.5',autoPicked:false,
   members:[
     {id:'claude',name:'Claude',alias:'المهندس',icon:'🏗️',model:'anthropic/claude-sonnet-5.5',color:'#d97757',on:true,
      role:'المهندس المنظّم: يركّز على البنية والوضوح وجودة التنفيذ والكود، ويرتّب الأفكار في خطة متماسكة.'},
@@ -1127,6 +1129,42 @@ ${['flutter','web','app'].includes(cur.outType)?'\nتنظيم الملفات: ا
 إذا رفض رئيس الجلسة إجماعاً سابقاً وأدار جولة تصحيح، فابنِ الخلاصة على الطريقة المصحّحة ولا تعُد إلى الحل المرفوض، واذكر في "نقاط الخلاف المتبقية" أي خطأ لم يُحسم.
 التزم بأي طلب أو تعديل كتبه صاحب الطاولة في آخر مداخلاته، فهو مقدَّم على ما اتفق عليه الأعضاء.`;
 }
+/* ---------- 🛡 المدقق الأمني ---------- */
+function lastFinal(){for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='user')return null;if(x.type==='final')return x;}return null;}
+function srcFinal(fe){const i=entries.indexOf(fe);for(let k=i-1;k>=0;k--){const x=entries[k];if(x.type==='user')return null;if(x.type==='final'&&!x.sec)return x;}return null;}
+const isCode=()=>['flutter','web','app'].includes(cur.outType);
+const secModel=()=>cfg.secModel||'anthropic/claude-opus-5.5';
+const SEC_SYSTEM=`أنت «المدقق الأمني» في الطاولة: مهندس أمن تطبيقات خبير، دورك دفاعي فقط: تراجع الكود الذي كتبته الطاولة وتسدّ ثغراته قبل تسليمه لصاحب المشروع.
+افحص بعناية: الأسرار والمفاتيح المكتوبة داخل الكود، حقن المدخلات (XSS وSQL/NoSQL وحقن الأوامر)، التحقق من الهوية والصلاحيات (هل يقدر مستخدم يصل لبيانات غيره IDOR، هل الحماية في الخادم وليست في الواجهة فقط)، قواعد Firestore/Storage، تخزين البيانات الحساسة والتوكنات في الجهاز، CORS وترويسات الأمان، رفع الملفات، التحقق من البيانات في الخادم، الأخطاء التي تكشف تفاصيل داخلية، المكتبات القديمة أو غير الموثوقة، والدفع والرصيد.
+لا تكتب أي كود هجومي أو طرق استغلال؛ صف الثغرة باختصار وأصلحها.`;
+function secPrompt(src){return `نوع المخرج: ${OUT_LABEL[cur.outType]||cur.outType}.
+هذه الخلاصة النهائية التي كتبها رئيس الجلسة، وفيها الكود:
+<<<
+${src}
+>>>
+المطلوب:
+1) ابدأ بقسم عنوانه "## الفحص الأمني" فيه جدول Markdown بأعمدة: الثغرة | الخطورة (حرجة/عالية/متوسطة/منخفضة) | الملف | كيف أُصلحت. إن لم تجد ثغرات فاكتب ذلك صراحة، ثم أضف سطراً بعنوان "يحتاج تحققاً بشرياً" للنقاط التي لا يمكن الحكم عليها من الكود وحده (إعدادات الخادم، المفاتيح، الاستضافة).
+2) بعده أعد كتابة الخلاصة كاملة بنفس هيكلها وعناوينها، مع تطبيق كل الإصلاحات داخل الكود نفسه.
+3) حافظ على صيغة كتل الملفات حرفياً كما هي (سطر FILE: ثم كتلة الكود)، واكتب كل ملف كاملاً، ولا تختصر أي ملف بعبارات مثل "بقية الكود كما هو".
+4) لا تغيّر وظائف التطبيق أو تصميمه إلا بالقدر اللازم لسد الثغرة.`;}
+async function securityAudit(sig,src){
+  addEntry({type:'round',content:'🛡 الفحص الأمني'});
+  setSpeaking('__mod',true);
+  const e={type:'final',sec:true,name:'🛡 المدقق الأمني',model:secModel(),color:'#0f766e',content:''};
+  const el=addEntry(e);
+  const g=silenceGuard(sig,finalSilence());const sd=streamInto(e);const tr=thinkInto(e);
+  try{
+    const out=await ask({model:secModel(),signal:g.signal,maxTokens:finalMax()+6000,effort:'high',reasoningMax:Math.min(16000,finalThink()*2),onDelta:t=>{g.got();sd(t);},onReason:tr,onAlive:g.ping,system:SEC_SYSTEM,user:secPrompt(src)});
+    if(!String(out||'').trim()){e.content='⚠️ انتهى رد المدقق الأمني بدون نص. الخلاصة اللي قبله ما زالت صالحة، لكنها ما انفحصت. غيّر نموذج المدقق من الإعدادات ثم اضغط «↻ أكمل إلى الخلاصة».';e.failed=true;}
+    else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصل الفحص الأمني للحد قبل أن يكتمل. اضغط «↻ أكمل إلى الخلاصة» لإكماله.');}
+    else{e.done=true;cur.tested=false;cur.verified=false;toast('🛡 اكتمل الفحص الأمني');}
+  }catch(err){
+    if(err.name==='AbortError'&&g.silent&&!String(e.content||'').trim()){e.content=SILENT_FINAL;e.failed=true;}
+    else if(err.name==='AbortError'){refresh(e);throw err;}
+    else{e.content=(e.content?e.content+'\n\n':'')+'⚠️ تعذّر الفحص الأمني: '+err.message;e.failed=true;}
+  }finally{g.end();refresh(e);if(e.content&&(e.done||e.failed))addFinalActions(el,e);setSpeaking('__mod',false);saveSession();}
+}
+async function maybeSecure(sig,fe){if(cfg.secOn!==false&&isCode()&&fe&&fe.done&&!fe.sec&&!fe.failed)await securityAudit(sig,fe.content);}
 async function finalize(sig){
   addEntry({type:'round',content:'الخلاصة'});
   setSpeaking('__mod',true);
@@ -1181,24 +1219,31 @@ async function resumeFinal(){
     let fe=null;
     for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='user')break;if(x.type==='final'){fe=x;break;}}
     const partial=fe&&!fe.failed&&fe.content&&fe.content.trim().length>300?fe.content:'';
-    if(partial){
+    const secSrc=fe&&fe.sec?srcFinal(fe):null;
+    if(fe&&fe.sec&&!partial&&secSrc){
+      // الفحص الأمني فشل أو انقطع بدري: نعيده فقط، بدون إعادة الخلاصة.
+      const i=entries.indexOf(fe);entries.splice(i,1);const d=entries[i-1];if(d&&d.type==='round'&&d.content==='🛡 الفحص الأمني')entries.splice(i-1,1);
+      while(entries.length&&entries[entries.length-1].type==='error')entries.pop();
+      renderAll();await securityAudit(sig,secSrc.content);
+    }else if(partial){
       fe.failed=true;const tx=transcriptText();fe.failed=false;
       refresh(fe);setSpeaking('__mod',true);
-      const onD=streamInto(fe);const g2=silenceGuard(sig,finalSilence());fe.model=finalModel();
+      const onD=streamInto(fe);const g2=silenceGuard(sig,finalSilence());fe.model=fe.sec?secModel():finalModel();
       try{
-        await ask({model:finalModel(),signal:g2.signal,maxTokens:finalMax(),effort:cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:modSystem(),
-          user:tx+'\n\n---\n'+finalPrompt()+'\n\n---\nملاحظة مهمة: كنت تكتب هذه الخلاصة وانقطعت الكتابة. هذه نهاية ما كتبته حتى الآن:\n<<<\n'+partial.slice(-8000)+'\n>>>\nأكمل الكتابة من النقطة التي توقفت عندها بالضبط، ولا تكرر أي جزء مكتوب، ولا تكتب أي مقدمة أو تعليق. إذا توقفت داخل كتلة كود فأكمل الكود مباشرة من نفس السطر.'});
+        await ask({model:fe.sec?secModel():finalModel(),signal:g2.signal,maxTokens:fe.sec?finalMax()+6000:finalMax(),effort:fe.sec?'high':cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:fe.sec?SEC_SYSTEM:modSystem(),
+          user:(fe.sec&&secSrc?secPrompt(secSrc.content):tx+'\n\n---\n'+finalPrompt())+'\n\n---\nملاحظة مهمة: كنت تكتب هذه الخلاصة وانقطعت الكتابة. هذه نهاية ما كتبته حتى الآن:\n<<<\n'+partial.slice(-8000)+'\n>>>\nأكمل الكتابة من النقطة التي توقفت عندها بالضبط، ولا تكرر أي جزء مكتوب، ولا تكتب أي مقدمة أو تعليق. إذا توقفت داخل كتلة كود فأكمل الكود مباشرة من نفس السطر.'});
         if(lastCall.finish==='length'||fencesOpen(fe.content)){fe.cut=true;fe.done=false;}else{fe.done=true;fe.cut=false;}
         cur.tested=false;cur.verified=false;
       }catch(err){
         if(err.name==='AbortError'&&g2.silent){fe.content=partial;toast('توقف الإكمال تلقائياً: لم يكتب رئيس الجلسة شيئاً خلال دقيقتين. جرّب نموذجاً آخر.');}
         else throw err;
       }finally{g2.end();setSpeaking('__mod',false);refresh(fe);const el=elMap.get(fe);if(el&&fe.done){el.querySelectorAll('.actions,.readyrow').forEach(x=>x.remove());addFinalActions(el,fe);}if(fe.done)autoTries=0;saveSession();}
+      if(fe.done&&!fe.sec)await maybeSecure(sig,fe);
     }else{
       if(fe){const i=entries.indexOf(fe);entries.splice(i,1);const d=entries[i-1];if(d&&d.type==='round'&&d.content==='الخلاصة')entries.splice(i-1,1);}
       while(entries.length&&entries[entries.length-1].type==='error')entries.pop();
       renderAll();
-      await finalize(sig);
+      await finalize(sig);await maybeSecure(sig,lastFinal());await maybeSecure(sig,lastFinal());
     }
   }catch(err){
     addEntry({type:'error',content:err.name==='AbortError'?'تم إيقاف كتابة الخلاصة. يمكنك إكمالها لاحقاً بنفس الزر.':'خطأ: '+err.message});
@@ -1235,7 +1280,7 @@ async function runCycle(){
       }
     }
     if(sig.aborted)throw abortErr();
-    await finalize(sig);
+    await finalize(sig);await maybeSecure(sig,lastFinal());
   }catch(err){
     addEntry({type:'error',content:err.name==='AbortError'?'تم إيقاف الجلسة. يمكنك إرسال رسالة لمتابعة النقاش.':'خطأ: '+err.message});
     autoTries=99;
@@ -1388,14 +1433,14 @@ function openSettings(){
   draft=JSON.parse(JSON.stringify(cfg));
   $('#sKey').value=draft.apiKey;$('#sModName').value=draft.moderator.name;$('#sModModel').value=draft.moderator.model;$('#sModCode').value=draft.moderator.codeModel||'';$('#sModRole').value=draft.moderator.role||'';
   $('#sRounds').value=draft.rounds;$('#sMax').value=draft.maxTokens;$('#sFinalMax').value=draft.finalMaxTokens;$('#sTemp').value=draft.temperature;
-  $('#sEffort').value=draft.effort;$('#sFinalEffort').value=draft.finalEffort;$('#sAuto').checked=draft.autoStop;$('#sAutoFinish').checked=draft.autoFinish!==false;draft.gh=Object.assign({token:'',repo:'',branch:''},draft.gh);$('#sGhRepo').value=draft.gh.repo;$('#sGhBranch').value=draft.gh.branch;$('#sGhToken').value=draft.gh.token;$('#sAudit').checked=draft.auditOn;$('#sAuditRounds').value=draft.auditRounds;
+  $('#sEffort').value=draft.effort;$('#sFinalEffort').value=draft.finalEffort;$('#sAuto').checked=draft.autoStop;$('#sAutoFinish').checked=draft.autoFinish!==false;draft.gh=Object.assign({token:'',repo:'',branch:''},draft.gh);$('#sGhRepo').value=draft.gh.repo;$('#sGhBranch').value=draft.gh.branch;$('#sGhToken').value=draft.gh.token;$('#sAudit').checked=draft.auditOn;$('#sAuditRounds').value=draft.auditRounds;$('#sSecOn').checked=draft.secOn!==false;$('#sSecModel').value=draft.secModel||'';
   renderMemberCards();$('#settings').showModal();
 }
 function saveSettings(){
   draft.apiKey=$('#sKey').value.trim();draft.moderator.name=$('#sModName').value.trim()||'رئيس الجلسة';draft.moderator.model=$('#sModModel').value.trim();draft.moderator.codeModel=$('#sModCode').value.trim();draft.moderator.role=$('#sModRole').value.trim();
   draft.rounds=Math.max(1,Math.min(8,+$('#sRounds').value||3));draft.maxTokens=+$('#sMax').value||3000;draft.finalMaxTokens=+$('#sFinalMax').value||16000;
   draft.temperature=Math.max(0,Math.min(2,parseFloat($('#sTemp').value)));if(isNaN(draft.temperature))draft.temperature=0.7;
-  draft.effort=$('#sEffort').value;draft.finalEffort=$('#sFinalEffort').value;draft.autoStop=$('#sAuto').checked;draft.autoFinish=$('#sAutoFinish').checked;draft.gh={repo:$('#sGhRepo').value.trim(),branch:$('#sGhBranch').value.trim(),token:$('#sGhToken').value.trim()};draft.auditOn=$('#sAudit').checked;draft.auditRounds=Math.max(1,Math.min(3,+$('#sAuditRounds').value||1));
+  draft.effort=$('#sEffort').value;draft.finalEffort=$('#sFinalEffort').value;draft.autoStop=$('#sAuto').checked;draft.autoFinish=$('#sAutoFinish').checked;draft.gh={repo:$('#sGhRepo').value.trim(),branch:$('#sGhBranch').value.trim(),token:$('#sGhToken').value.trim()};draft.auditOn=$('#sAudit').checked;draft.auditRounds=Math.max(1,Math.min(3,+$('#sAuditRounds').value||1));draft.secOn=$('#sSecOn').checked;draft.secModel=$('#sSecModel').value.trim()||'anthropic/claude-opus-5.5';
   draft.members=draft.members.filter(m=>m.name&&m.model);
   cfg=draft;saveCfg();renderTable();$('#settings').close();toast('تم الحفظ');
 }
