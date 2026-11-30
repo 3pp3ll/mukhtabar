@@ -1231,7 +1231,8 @@ function needsResume(){
   if(running||!entries.length)return false;
   let lu=-1;entries.forEach((e,i)=>{if(e.type==='user')lu=i;});
   if(lu<0)return false;
-  return !entries.slice(lu).some(e=>e.type==='final'&&e.done&&!e.failed&&String(e.content||'').trim()&&!fencesOpen(e.content));
+  const fs=entries.slice(lu).filter(e=>e.type==='final');if(!fs.length)return true;
+  const l=fs[fs.length-1];return !(l.done&&!l.failed&&String(l.content||'').trim()&&!fencesOpen(l.content));
 }
 let autoTries=0;
 function autoContinue(){
