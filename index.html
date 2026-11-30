@@ -249,6 +249,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .ev small{color:var(--muted);font-size:12px}
 .pill{font-weight:700;font-size:13px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);flex:none}
 .pill.mid{background:var(--note);color:#a16207}.pill.low{background:var(--danger-soft);color:var(--danger)}
+.evtbl td,.evtbl th{vertical-align:middle}.tbl.evtbl td.l{direction:rtl;text-align:right;font-family:inherit;font-size:13px}.evtbl select{min-width:72px}.evtbl input{width:100%;min-width:140px}
 .checks label{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel-2);cursor:pointer;font-size:14px}
 .checks input{width:18px;height:18px;accent-color:var(--accent);flex:none}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
@@ -1107,7 +1108,7 @@ async function auditCheck(sig){
     const out=await ask({model:cfg.moderator.model,signal:sig,maxTokens:4000,effort:'medium',system:modSystem()+'\nأنت الآن في دور المدقق الصارم.',
       user:transcriptText()+`\n\n---\nقبل كتابة الخلاصة: دقّق الحل الذي استقر عليه الأعضاء. تجاهل أنهم متفقون؛ الإجماع ليس دليلاً على الصحة، والنماذج قد تتفق على الخطأ نفسه.
 افحص: الأخطاء المنطقية والحسابية، المعلومات غير الصحيحة، الأخطاء التقنية أو البرمجية، مخالفة طلب صاحب الطاولة أو نوع المخرج (${OUT_LABEL[cur.outType||'auto']})، الافتراضات غير المبررة، والحلول التي تبدو صحيحة لكنها لا تعمل عملياً.
-لا ترفض لأسباب شكلية أو تفضيلات ذوقية؛ ارفض فقط إذا وجدت خطأً جوهرياً يغيّر النتيجة.
+لا ترفض لأسباب شكلية أو تفضيلات ذوقية؛ ارفض فقط إذا وجدت خطأً جوهرياً يغيّر النتيجة. الخلاف بين خيارين صحيحين ليس خطأً: لا ترفض بسببه، فالخلاصة ستختار الأكثر أماناً وتنفّذه.
 أعد JSON فقط دون أي نص آخر:
 {"verdict": "sound" أو "flawed", "issues": ["الخطأ الجوهري باختصار"], "method": "الطريقة الصحيحة التي يجب أن يعتمدها الأعضاء، بخطوات مرقّمة"}`});
     const j=parseJSON(out);if(!j)return null;
@@ -1148,14 +1149,17 @@ function finalPrompt(){
 ## الحل المتفق عليه
 (المحتوى الكامل القابل للاستخدام مباشرة، لا مجرد وصف)
 ## نقاط الخلاف المتبقية
-(إن وُجدت: ما هي، ومن قالها، ولماذا رجّحت ما رجّحته. إن لم توجد فاذكر ذلك)
+(إن وُجدت: ما هي، ومن قالها، والقرار الذي اتخذته فيها. ممنوع ترك نقطة معلّقة أو إرجاعها لصاحب الطاولة لتقرر: اختر الخيار الأكثر أماناً والأبسط تنفيذاً، ونفّذه فعلاً في الحل، واذكر أنه قابل للتغيير لاحقاً. إن لم توجد خلافات فاذكر ذلك)
 ## الخطوات التالية
 ${['flutter','mvp','web','app'].includes(cur.outType)?'\nتنظيم الملفات: ابدأ قسم "الحل المتفق عليه" بقائمة عنوانها "خطة الملفات" فيها كل الملفات التي ستكتبها مرقّمة بالترتيب (المسار ووظيفته في سطر)، ثم اكتب الملفات بنفس الترتيب تماماً، كل ملف كاملاً قبل الانتقال للذي بعده.\n':''}
 مهم: ${outRule()}
 إذا رفض رئيس الجلسة إجماعاً سابقاً وأدار جولة تصحيح، فابنِ الخلاصة على الطريقة المصحّحة ولا تعُد إلى الحل المرفوض، واذكر في "نقاط الخلاف المتبقية" أي خطأ لم يُحسم.
-التزم بأي طلب أو تعديل كتبه صاحب الطاولة في آخر مداخلاته، فهو مقدَّم على ما اتفق عليه الأعضاء.`;
+التزم بأي طلب أو تعديل كتبه صاحب الطاولة في آخر مداخلاته، فهو مقدَّم على ما اتفق عليه الأعضاء.
+الخلاف لا يوقف التسليم: لا تكتب "متوقف" أو "مؤجل حتى تقرر" لأي جزء من الحل؛ نفّذ الخيار الأكثر أماناً.${['flutter','mvp','web','app'].includes(cur.outType)?' وأضف ملفاً باسم DECISIONS.md (بصيغة FILE:) فيه كل قرار اتخذته في نقطة خلافية: النقطة، الخيارات، ما اخترته، ولماذا.':''}${['flutter','mvp'].includes(cur.outType)?'\nتسليم إلزامي: الحل يجب أن يحتوي ملفات Flutter فعلية قابلة للبناء: FILE: pubspec.yaml وFILE: lib/main.dart وبقية ملفات lib/. وصف الملفات أو خطة بدون كود لا يُقبل، وأي خادم (Cloud Functions وغيرها) يأتي بعد ملفات التطبيق لا بدلها، ونقاط الربط بين التطبيق والخادم تُكتب فعلاً لا تُذكر في الخطة فقط.':''}`;
 }
 /* ---------- 🛡 المدقق الأمني ---------- */
+function flutterMissing(text){if(!['flutter','mvp'].includes(cur.outType))return false;const fs=extractFiles(text||'');return !(fs.some(f=>f.path==='pubspec.yaml')&&fs.some(f=>/^lib\/.+\.dart$/.test(f.path)));}
+const FLUTTER_NUDGE='\n\nتنبيه إلزامي: ما كُتب حتى الآن لا يحتوي ملفات Flutter فعلية (FILE: pubspec.yaml وFILE: lib/main.dart وبقية lib/). اكتبها الآن كاملة بصيغة FILE: ثم كتلة الكود، بدون إعادة ما سبق.';
 function lastFinal(){for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='user')return null;if(x.type==='final')return x;}return null;}
 function srcFinal(fe){const i=entries.indexOf(fe);for(let k=i-1;k>=0;k--){const x=entries[k];if(x.type==='user')return null;if(x.type==='final'&&!x.sec)return x;}return null;}
 const isCode=()=>['flutter','mvp','web','app'].includes(cur.outType);
@@ -1186,6 +1190,7 @@ async function securityAudit(sig,src){
     if(!String(out||'').trim()&&!sig.aborted){toast('المدقق صرف الحد في التفكير؛ نعيد الفحص بتفكير أقل…');e.content='';refresh(e);out=await ask(Object.assign({},req,{effort:'low',reasoningMax:4000}));}
     if(!String(out||'').trim()){e.content='⚠️ انتهى رد المدقق الأمني بدون نص. الخلاصة اللي قبله ما زالت صالحة، لكنها ما انفحصت. غيّر نموذج المدقق من الإعدادات ثم اضغط «↻ أكمل الخلاصة».';e.failed=true;}
     else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصل الفحص الأمني للحد قبل أن يكتمل. اضغط «↻ أكمل الخلاصة» لإكماله.');}
+    else if(flutterMissing(out)){e.cut=true;e.needFlutter=true;toast('الفحص الأمني ما أعاد ملفات Flutter؛ المختبر بيطلب كتابتها…');}
     else{e.done=true;cur.tested=false;cur.verified=false;toast('🛡 اكتمل الفحص الأمني');}
   }catch(err){
     if(err.name==='AbortError'&&g.silent&&!String(e.content||'').trim()){e.content=SILENT_FINAL;e.failed=true;}
@@ -1220,6 +1225,7 @@ async function finalize(sig){
     }
     if(String(out||'').trim()){cur.tested=false;cur.verified=false;}
     if(!String(out||'').trim()){e.content=EMPTY_FINAL+(lastCall.out?'\n\n(استهلك '+lastCall.out.toLocaleString('en')+' رمزاً'+(lastCall.think?'، منها '+lastCall.think.toLocaleString('en')+' في التفكير المخفي':'')+(lastCall.finish?' — سبب التوقف: '+lastCall.finish:'')+')':'')+ERRHINT;e.failed=true;}else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصلت الخلاصة للحد قبل أن تكتمل. اضغط «↻ أكمل الخلاصة» لإكمالها من نفس النقطة.');}
+    else if(flutterMissing(out)){e.cut=true;e.needFlutter=true;toast('الخلاصة ما فيها ملفات Flutter فعلية؛ المختبر بيطلب كتابتها الآن…');errLog({kind:'خلاصة بدون ملفات Flutter',model:e.model});}
     else e.done=true;
   }catch(err){
     if(err.name==='AbortError'&&g.silent&&!String(e.content||'').trim()){e.content=SILENT_FINAL+ERRHINT;e.failed=true;errLog({kind:'انقطاع (لا نشاط من الاتصال)',model:e.model});}
@@ -1263,7 +1269,7 @@ async function resumeFinal(){
   try{
     let fe=null;
     for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='user')break;if(x.type==='final'){fe=x;break;}}
-    const partial=fe&&!fe.failed&&fe.content&&fe.content.trim().length>300?fe.content:'';
+    const partial=fe&&!fe.failed&&fe.content&&(fe.content.trim().length>300||fe.needFlutter)?fe.content:'';
     const secSrc=fe&&fe.sec?srcFinal(fe):null;
     if(fe&&fe.sec&&!partial&&secSrc){
       // الفحص الأمني فشل أو انقطع بدري: نعيده فقط، بدون إعادة الخلاصة.
@@ -1276,8 +1282,8 @@ async function resumeFinal(){
       const onD=streamInto(fe);const g2=silenceGuard(sig,finalSilence());fe.model=fe.sec?secModel():finalModel();
       try{
         await ask({model:fe.sec?secModel():finalModel(),signal:g2.signal,maxTokens:fe.sec?Math.max(64000,finalMax()+6000):finalMax(),effort:fe.sec?'low':(isCode()?'off':cfg.finalEffort),reasoningMax:fe.sec?4000:(isCode()?0:finalThink()),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:fe.sec?SEC_SYSTEM:modSystem(),
-          user:(fe.sec&&secSrc?secPrompt(secSrc.content):tx+'\n\n---\n'+finalPrompt())+'\n\n---\nملاحظة مهمة: كنت تكتب هذه الخلاصة وانقطعت الكتابة. هذه نهاية ما كتبته حتى الآن:\n<<<\n'+partial.slice(-8000)+'\n>>>\nأكمل الكتابة من النقطة التي توقفت عندها بالضبط، ولا تكرر أي جزء مكتوب، ولا تكتب أي مقدمة أو تعليق. إذا توقفت داخل كتلة كود فأكمل الكود مباشرة من نفس السطر.'});
-        if(lastCall.finish==='length'||fencesOpen(fe.content)){fe.cut=true;fe.done=false;}else{fe.done=true;fe.cut=false;}
+          user:(fe.sec&&secSrc?secPrompt(secSrc.content):tx+'\n\n---\n'+finalPrompt())+'\n\n---\nملاحظة مهمة: كنت تكتب هذه الخلاصة وانقطعت الكتابة. هذه نهاية ما كتبته حتى الآن:\n<<<\n'+partial.slice(-8000)+'\n>>>\nأكمل الكتابة من النقطة التي توقفت عندها بالضبط، ولا تكرر أي جزء مكتوب، ولا تكتب أي مقدمة أو تعليق. إذا توقفت داخل كتلة كود فأكمل الكود مباشرة من نفس السطر.'+(fe.needFlutter?FLUTTER_NUDGE:'')});
+        if(lastCall.finish==='length'||fencesOpen(fe.content)){fe.cut=true;fe.done=false;}else if(flutterMissing(fe.content)&&!fe.flutterAsked2){fe.cut=true;fe.done=false;fe.needFlutter=true;fe.flutterAsked2=fe.flutterAsked;fe.flutterAsked=true;}else{fe.done=true;fe.cut=false;fe.needFlutter=false;}
         cur.tested=false;cur.verified=false;
       }catch(err){
         if(err.name==='AbortError'&&g2.silent){fe.content=partial;toast('توقف الإكمال تلقائياً: لم يكتب رئيس الجلسة شيئاً خلال دقيقتين. جرّب نموذجاً آخر.');}
@@ -1644,8 +1650,11 @@ function addUsage(u){if(!u)return;stats.calls++;stats.tin+=u.prompt_tokens||0;st
 const fmtCost=c=>'$'+(+c||0).toFixed(3);
 function fmtDur(ms){const s=Math.round((ms||0)/1000);const m=Math.floor(s/60);return m?m+' د '+(s%60)+' ث':s+' ث';}
 function fmtDate(d){try{return new Date(d).toLocaleString('ar',{calendar:'gregory',numberingSystem:'latn',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return d}}
-const scoreOf=e=>(Array.isArray(e.checks)?e.checks:[]).filter(Boolean).length;
-const pctOf=e=>Array.isArray(e.checks)&&e.checks.length?scoreOf(e)/e.checks.length*100:0;
+// الدرجة من 5 لكل معيار؛ التقييمات القديمة (✓/✕) تُحسب ✓=5 و✕=0.
+const crit=e=>Array.isArray(e.scores)?e.scores.map(x=>+x||0):(Array.isArray(e.checks)?e.checks.map(c=>c?5:0):[]);
+const scoreOf=e=>crit(e).reduce((a,b)=>a+b,0);
+const maxOf=e=>crit(e).length*5;
+const pctOf=e=>maxOf(e)?scoreOf(e)/maxOf(e)*100:0;
 const pillCls=p=>p>=80?'pill':p>=60?'pill mid':'pill low';
 const myEvals=()=>isOwner()?evals:evals.filter(e=>account&&e.acct===account.id);
 const USE_LABEL={yes:'نعم، كما هي',edit:'نعم، بعد تعديلات',no:'لا'};
@@ -1682,7 +1691,7 @@ function renderLabList(){
   [...L].reverse().forEach(e=>{
     const b=document.createElement('button');b.className='ev'+(labView==='detail'&&labSel===e.id?' on':'');
     const n=scoreOf(e);
-    b.innerHTML=`<div class="tx"><b>${esc(e.name)}</b><small>${fmtDate(e.date)} · ${fmtCost(e.stats.cost)}</small></div><span class="${pillCls(pctOf(e))}">${n}/${e.checks.length}</span>`;
+    b.innerHTML=`<div class="tx"><b>${esc(e.name)}</b><small>${fmtDate(e.date)} · ${fmtCost(e.stats.cost)}</small></div><span class="${pillCls(pctOf(e))}">${n}/${maxOf(e)}</span>`;
     b.onclick=()=>openLab('detail',e.id);l.appendChild(b);
   });
 }
@@ -1709,27 +1718,27 @@ function newEvalHTML(){
   </div>
   <div class="card"><h4>معايير التقييم</h4>
     <label class="f" style="margin-bottom:12px">تسمية التقييم<input type="text" id="evName" value="${esc(cur.name)}" placeholder="مثال: داشبورد مبيعات، 3 جولات"></label>
-    <div class="checks">${CRITERIA.map((c,i)=>`<label><input type="checkbox" data-i="${i}"> ${esc(c)}</label>`).join('')}</div>
+    <table class="tbl evtbl"><tr><th>المعيار</th><th>الدرجة</th><th>السبب</th></tr>${CRITERIA.map((c,i)=>`<tr><td class="l">${esc(c)}</td><td><select data-i="${i}" class="evsc"><option value="0">—</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${n}/5</option>`).join('')}</select></td><td><input type="text" class="evrs" data-i="${i}" placeholder="ليش هالدرجة؟" maxlength="400"></td></tr>`).join('')}</table>
     <label class="f" style="margin-bottom:12px">التحقق من المنتج النهائي (مستقل عن درجة النقاش)
       <select id="evVerified">${Object.entries(VERIFY_LABEL).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>
     </label>
-    <div class="small" style="margin-bottom:12px">درجة 10/10 تعني تقييمك لعناصر الجلسة، ولا تثبت نجاح بناء التطبيق أو اختبارات الكود. اختر مستوى تحقق موثقاً فقط.</div>
-    <label class="f">ملاحظات (اختياري)<textarea id="evNote" rows="2" placeholder="ما الذي لاحظته في هذه الجلسة؟ ما الذي ينقص؟"></textarea></label>
-    <div style="display:flex;align-items:center;gap:10px;margin-top:12px"><span>الدرجة: <b id="evScore">0/${CRITERIA.length}</b></span><button class="btn primary" id="evSave" style="margin-inline-start:auto">حفظ التقييم</button></div>
+    <div class="small" style="margin-bottom:12px">الدرجة الكاملة تعني تقييمك لعناصر الجلسة، ولا تثبت نجاح بناء التطبيق أو اختبارات الكود. اختر مستوى تحقق موثقاً فقط.</div>
+    <label class="f">الخلاصة برأيك (سطر واحد)<textarea id="evNote" rows="2" placeholder="مثال: شغل أمني ممتاز، لكن ما طلع منه تطبيق يشتغل."></textarea></label>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:12px"><span>الدرجة: <b id="evScore">0/${CRITERIA.length*5}</b></span><button class="btn primary" id="evSave" style="margin-inline-start:auto">حفظ التقييم</button></div>
   </div>`;
 }
 function wireNewEval(){
-  const boxes=[...document.querySelectorAll('#labMain .checks input')];
+  const boxes=[...document.querySelectorAll('#labMain .evsc')];const reasons=[...document.querySelectorAll('#labMain .evrs')];
   let stars=0;
   const sb=[...document.querySelectorAll('#evStars button')];
   const paint=()=>sb.forEach(b=>b.classList.toggle('on',+b.dataset.n<=stars));
   sb.forEach(b=>b.onclick=()=>{stars=+b.dataset.n;paint();});
-  const upd=()=>$('#evScore').textContent=boxes.filter(b=>b.checked).length+'/'+CRITERIA.length;
+  const upd=()=>$('#evScore').textContent=boxes.reduce((a,b)=>a+(+b.value||0),0)+'/'+CRITERIA.length*5;
   boxes.forEach(b=>b.onchange=upd);
   $('#evSave').onclick=()=>{
     const name=$('#evName').value.trim();if(!name){toast('اكتب تسمية للتقييم');$('#evName').focus();return;}
     if(!stars){toast('اختر التقييم العام بالنجوم');return;}
-    const e={id:Date.now(),name,date:new Date().toISOString(),acct:account?account.id:null,stars,use:$('#evUse').value,verification:$('#evVerified').value,checks:boxes.map(b=>b.checked),note:$('#evNote').value.trim(),stats:sessionSnapshot()};
+    const e={id:Date.now(),name,date:new Date().toISOString(),acct:account?account.id:null,stars,use:$('#evUse').value,verification:$('#evVerified').value,scores:boxes.map(b=>+b.value||0),reasons:reasons.map(r=>r.value.trim()),checks:boxes.map(b=>(+b.value||0)>=4),note:$('#evNote').value.trim(),stats:sessionSnapshot()};
     evals.push(e);saveEvals();toast('تم حفظ التقييم');openLab('analysis');
   };
 }
@@ -1737,10 +1746,11 @@ function starsTxt(n){return n?'★'.repeat(n)+'☆'.repeat(5-n):'—';}
 function detailHTML(){
   const e=evals.find(x=>x.id===labSel);if(!e)return '<div class="empty">التقييم غير موجود.</div>';
   const n=scoreOf(e);
-  return `<div class="card"><h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${esc(e.name)} <span class="${pillCls(pctOf(e))}">${n}/${e.checks.length}</span><span style="color:#e0a800">${starsTxt(e.stars)}</span><span class="small" style="margin-inline-start:auto">${fmtDate(e.date)}</span></h4>
+  return `<div class="card"><h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${esc(e.name)} <span class="${pillCls(pctOf(e))}">${n}/${maxOf(e)}</span><span style="color:#e0a800">${starsTxt(e.stars)}</span><span class="small" style="margin-inline-start:auto">${fmtDate(e.date)}</span></h4>
     <div class="small" style="margin-bottom:6px">التحقق التنفيذي: <b>${esc(VERIFY_LABEL[e.verification]||'غير مسجل (تقييم سابق)')}</b></div>
     ${e.use?`<div class="small" style="margin-bottom:6px">استخدام النتيجة: <b>${esc(USE_LABEL[e.use]||e.use)}</b></div>`:''}
-    ${CRITERIA.slice(0,e.checks.length).map((c,i)=>`<div style="padding:4px 0;font-size:14px">${e.checks[i]?'<span class="ok">✓</span>':'<span class="bad">✕</span>'} ${esc(c)}</div>`).join('')}
+    ${Array.isArray(e.scores)?`<table class="tbl evtbl"><tr><th>المعيار</th><th>الدرجة</th><th>السبب</th></tr>${CRITERIA.slice(0,e.scores.length).map((c,i)=>`<tr><td class="l">${esc(c)}</td><td><b>${e.scores[i]?e.scores[i]+'/5':'—'}</b></td><td class="l">${esc((e.reasons||[])[i]||'')}</td></tr>`).join('')}</table>`
+      :CRITERIA.slice(0,e.checks.length).map((c,i)=>`<div style="padding:4px 0;font-size:14px">${e.checks[i]?'<span class="ok">✓</span>':'<span class="bad">✕</span>'} ${esc(c)}</div>`).join('')}
     ${e.note?`<div class="insight" style="margin:10px 0 0">${esc(e.note)}</div>`:''}</div>
   <div class="card"><h4>بيانات الجلسة</h4>${snapHTML(e.stats)}</div>
   <button class="btn danger sm" id="delEval">حذف التقييم</button>`;
@@ -1752,7 +1762,7 @@ function analysisHTML(){
   const avgP=avg(L.map(pctOf)),avgCost=avg(L.map(e=>e.stats.cost||0)),avgMs=avg(L.map(e=>e.stats.ms||0));
   const starred=L.filter(e=>e.stars),avgStars=starred.length?avg(starred.map(e=>e.stars)):0;
   const used=L.filter(e=>e.use),useYes=used.length?used.filter(e=>e.use!=='no').length/used.length:null;
-  const rates=CRITERIA.map((c,i)=>{const has=L.filter(e=>e.checks.length>i);return {c,n:has.length,r:has.length?has.filter(e=>e.checks[i]).length/has.length:0};}).filter(x=>x.n);
+  const rates=CRITERIA.map((c,i)=>{const has=L.filter(e=>crit(e).length>i);return {c,n:has.length,r:has.length?avg(has.map(e=>crit(e)[i]/5)):0};}).filter(x=>x.n);
   const sorted=[...rates].sort((a,b)=>a.r-b.r);
   const best=[...L].sort((a,b)=>pctOf(b)-pctOf(a)||(b.stars||0)-(a.stars||0)||(a.stats.cost||0)-(b.stats.cost||0))[0];
   const groups={};L.forEach(e=>{const k=e.stats.moderator||'—';(groups[k]=groups[k]||[]).push(e);});
@@ -1766,7 +1776,7 @@ function analysisHTML(){
     <div class="kpi"><small>متوسط المدة</small><b>${fmtDur(avgMs)}</b></div>
   </div>
   <div class="insight">درجات التقييم ذاتية، ولا تعني تحققاً تنفيذياً تلقائياً. راجع حالة التحقق بكل تقييم. ${N<3?'التقييمات قليلة؛ الأنماط تصبح أوضح بعد 3 تقييمات أو أكثر. ':''}أقوى معيار: <b>${esc(sorted.at(-1).c)}</b> (${Math.round(sorted.at(-1).r*100)}%) · أضعف معيار: <b>${esc(sorted[0].c)}</b> (${Math.round(sorted[0].r*100)}%) · أفضل جلسة: <b>${esc(best.name)}</b> (${Math.round(pctOf(best))}%${best.stars?' · '+best.stars+'★':''} بتكلفة ${fmtCost(best.stats.cost)})</div>
-  <div class="card"><h4>نسبة تحقق كل معيار</h4>${rates.map(x=>`<div class="hbar"><span>${esc(x.c)}</span><div class="tr"><div class="fl" style="width:${x.r*100}%"></div></div><span class="pc">${Math.round(x.r*100)}%</span></div>`).join('')}</div>
+  <div class="card"><h4>متوسط كل معيار (من 5)</h4>${rates.map(x=>`<div class="hbar"><span>${esc(x.c)}</span><div class="tr"><div class="fl" style="width:${x.r*100}%"></div></div><span class="pc">${(x.r*5).toFixed(1)}</span></div>`).join('')}</div>
   <div class="card"><h4>درجة كل جلسة${N>12?' (آخر 12)':''}</h4><div class="vbars">${last.map(e=>{const p=pctOf(e);return `<div class="vb" title="${esc(e.name)}"><span class="v">${Math.round(p)}%</span><div class="bar" style="height:${p/100*130}px;opacity:${p>=80?1:p>=60?.75:.5}"></div><span class="n">${esc(e.name)}</span><span>${e.stars?e.stars+'★ · ':''}${fmtCost(e.stats.cost)}</span></div>`}).join('')}</div></div>
   <div class="card" data-owner><h4>المقارنة حسب نموذج رئيس الجلسة</h4><table class="tbl"><tr><th>النموذج</th><th>تقييمات</th><th>متوسط الدرجة</th><th>النجوم</th><th>متوسط التكلفة</th><th>متوسط المدة</th></tr>
     ${Object.entries(groups).map(([k,g])=>{const gs=g.filter(e=>e.stars);return `<tr><td class="l">${esc(k)}</td><td>${g.length}</td><td>${Math.round(avg(g.map(pctOf)))}%</td><td>${gs.length?avg(gs.map(e=>e.stars)).toFixed(1):'—'}</td><td>${fmtCost(avg(g.map(e=>e.stats.cost||0)))}</td><td>${fmtDur(avg(g.map(e=>e.stats.ms||0)))}</td></tr>`;}).join('')}</table></div>`;
@@ -1777,11 +1787,11 @@ function renderMini(){
   if(!visible.length){w.innerHTML='<div class="small">لا توجد نتائج بعد. استخدم زر ⭐ التقييم بعد أي جلسة.</div>';return;}
   w.innerHTML='';[...visible].reverse().slice(0,6).forEach(e=>{
     const n=scoreOf(e);const b=document.createElement('button');b.className='ev';
-    b.innerHTML=`<div class="tx"><b>${esc(e.name)}</b><small>${fmtDate(e.date)} · ${fmtCost(e.stats.cost)}</small></div><span class="${pillCls(pctOf(e))}">${n}/${e.checks.length}</span>`;
+    b.innerHTML=`<div class="tx"><b>${esc(e.name)}</b><small>${fmtDate(e.date)} · ${fmtCost(e.stats.cost)}</small></div><span class="${pillCls(pctOf(e))}">${n}/${maxOf(e)}</span>`;
     b.onclick=()=>openLab('detail',e.id);w.appendChild(b);});
 }
 function exportEvalsJSON(){
-  const list=myEvals().map(e=>({id:e.id,name:e.name,date:e.date,stars:e.stars,use:e.use,verification:e.verification||'not_run',checks:e.checks,note:e.note,stats:e.stats}));
+  const list=myEvals().map(e=>({id:e.id,name:e.name,date:e.date,stars:e.stars,use:e.use,verification:e.verification||'not_run',checks:e.checks,scores:e.scores,reasons:e.reasons,note:e.note,stats:e.stats}));
   const payload={app:'Pentara AI',kind:'evaluation-backup',schemaVersion:1,createdAt:new Date().toISOString(),evaluations:list};
   download('pentara-evaluations-backup.json',JSON.stringify(payload,null,2),'application/json');
   toast('حُفظت نسخة من تقييمات الحساب بدون مفاتيح أو محاضر. احتفظ بها في مكان آمن.');
@@ -1789,7 +1799,7 @@ function exportEvalsJSON(){
 function exportCSV(){
   const head=['التسمية','التاريخ','النجوم','استخدام النتيجة','حالة التحقق التنفيذي',...CRITERIA,'الدرجة %','التكلفة $','المدة (ث)','الجولات','رئيس الجلسة','ملاحظات'];
   const q=v=>{let t=String(v??'');if(/^[\s\uFEFF]*[=+@\-]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
-  const rows=myEvals().map(e=>[e.name,e.date,e.stars||'',USE_LABEL[e.use]||'',VERIFY_LABEL[e.verification]||'غير مسجل',...CRITERIA.map((c,i)=>i<e.checks.length?(e.checks[i]?1:0):''),Math.round(pctOf(e)),(e.stats.cost||0).toFixed(4),Math.round((e.stats.ms||0)/1000),e.stats.rounds,isOwner()?e.stats.moderator:'',e.note].map(q).join(','));
+  const rows=myEvals().map(e=>[e.name,e.date,e.stars||'',USE_LABEL[e.use]||'',VERIFY_LABEL[e.verification]||'غير مسجل',...CRITERIA.map((c,i)=>i<crit(e).length?crit(e)[i]:''),Math.round(pctOf(e)),(e.stats.cost||0).toFixed(4),Math.round((e.stats.ms||0)/1000),e.stats.rounds,isOwner()?e.stats.moderator:'',e.note].map(q).join(','));
   download('نتائج-التقييم.csv','﻿'+[head.map(q).join(','),...rows].join('\n'),'text/csv');
 }
 
