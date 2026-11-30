@@ -963,7 +963,7 @@ function welcome(){
 
 /* ---------- OpenRouter ---------- */
 let lastCall={};
-async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,onReason,signal,noTrack}){
+async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,onReason,signal,noTrack,onAlive}){
   let rlen=0;lastCall={};
   const body={model,messages,max_tokens:maxTokens,temperature:cfg.temperature,stream:true};
   if(effort&&effort!=='off')body.reasoning=reasoningMax?{max_tokens:reasoningMax}:{effort};
@@ -976,7 +976,7 @@ async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,o
   if(!res.ok){const t=await res.text();let msg=t;try{msg=JSON.parse(t).error.message}catch(e){}throw new Error(res.status+': '+msg);}
   const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='',usage=null;
   while(true){
-    const {done,value}=await reader.read();if(done)break;
+    const {done,value}=await reader.read();if(done)break;onAlive&&onAlive();
     buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
     for(const line of lines){
       const l=line.trim();if(!l.startsWith('data:'))continue;
@@ -1096,11 +1096,11 @@ async function auditCheck(sig){
   finally{setSpeaking('__mod',false);}
 }
 const finalModel=()=>(['flutter','web','app'].includes(cur.outType)&&cfg.moderator.codeModel)?cfg.moderator.codeModel:cfg.moderator.model;
-const finalSilence=()=>Math.min(300000,120000+Math.floor(transcriptText().length/2000)*1000);
+const finalSilence=()=>Math.min(300000,180000+Math.floor(transcriptText().length/2000)*1000);
 const finalMax=()=>cur.outType==='flutter'?Math.max(cfg.finalMaxTokens,32000):cfg.finalMaxTokens;
 const finalThink=()=>Math.max(1024,Math.min(8000,Math.floor(finalMax()/4)));
 const EMPTY_FINAL='⚠️ انتهى رد رئيس الجلسة بدون أي نص (غالباً استهلك التفكير كل الحد المسموح). لا تُعِد المحاولة بنفس النموذج: غيّر نموذج رئيس الجلسة من الإعدادات (مثل anthropic/claude-opus-5.5)، ثم اضغط «↻ أكمل إلى الخلاصة».';
-const SILENT_FINAL='⏱ توقفت الخلاصة تلقائياً لحمايتك من التكلفة: لم يكتب رئيس الجلسة أي نص خلال المهلة (دقيقتان، وأطول قليلاً للنقاشات الطويلة). جرّب نموذجاً أسرع لكتابة الخلاصة من الإعدادات (مثل anthropic/claude-sonnet-5.5)، ثم اضغط «↻ أكمل إلى الخلاصة».';
+const SILENT_FINAL='⏱ توقفت الخلاصة لأن الاتصال بالنموذج انقطع: ما وصل منه أي شيء (لا نص ولا إشارة معالجة) لمدة 3 دقائق أو أكثر. غالباً عطل مؤقت عند المزوّد؛ اضغط «↻ أكمل إلى الخلاصة» للمحاولة مرة ثانية، ولو تكرر غيّر نموذج الخلاصة من الإعدادات.';
 const FINAL_SILENCE=120000;
 function silenceGuard(parent,ms){
   const c=new AbortController();const g={signal:c.signal,silent:false,t:null};
@@ -1108,6 +1108,8 @@ function silenceGuard(parent,ms){
   if(parent){if(parent.aborted)c.abort();else parent.addEventListener('abort',onP,{once:true});}
   g.t=setTimeout(()=>{g.silent=true;c.abort();},ms);
   g.got=()=>{if(g.t){clearTimeout(g.t);g.t=null;}};
+  // أي نشاط من الاتصال (تفكير أو إشارة «جارٍ المعالجة») يمدد المهلة؛ التوقف فقط لو انقطع كل شيء.
+  g.ping=()=>{if(g.t){clearTimeout(g.t);g.t=setTimeout(()=>{g.silent=true;c.abort();},ms);}};
   g.end=()=>{g.got();if(parent)parent.removeEventListener('abort',onP);};
   return g;
 }
@@ -1132,7 +1134,7 @@ async function finalize(sig){
   const el=addEntry(e);
   const g=silenceGuard(sig,finalSilence());const sd=streamInto(e);
   try{
-    const out=await ask({model:finalModel(),signal:g.signal,maxTokens:finalMax(),effort:cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g.got();sd(t);},onReason:thinkInto(e),system:modSystem(),
+    const out=await ask({model:finalModel(),signal:g.signal,maxTokens:finalMax(),effort:cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g.got();sd(t);},onReason:thinkInto(e),onAlive:g.ping,system:modSystem(),
       user:transcriptText()+'\n\n---\n'+finalPrompt()});
     if(String(out||'').trim()){cur.tested=false;cur.verified=false;}
     if(!String(out||'').trim()){e.content=EMPTY_FINAL+(lastCall.out?'\n\n(استهلك '+lastCall.out.toLocaleString('en')+' رمزاً'+(lastCall.think?'، منها '+lastCall.think.toLocaleString('en')+' في التفكير المخفي':'')+(lastCall.finish?' — سبب التوقف: '+lastCall.finish:'')+')':'');e.failed=true;}else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصلت الخلاصة للحد قبل أن تكتمل. اضغط «↻ أكمل إلى الخلاصة» لإكمالها من نفس النقطة.');}
@@ -1184,7 +1186,7 @@ async function resumeFinal(){
       refresh(fe);setSpeaking('__mod',true);
       const onD=streamInto(fe);const g2=silenceGuard(sig,finalSilence());fe.model=finalModel();
       try{
-        await ask({model:finalModel(),signal:g2.signal,maxTokens:finalMax(),effort:cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),system:modSystem(),
+        await ask({model:finalModel(),signal:g2.signal,maxTokens:finalMax(),effort:cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:modSystem(),
           user:tx+'\n\n---\n'+finalPrompt()+'\n\n---\nملاحظة مهمة: كنت تكتب هذه الخلاصة وانقطعت الكتابة. هذه نهاية ما كتبته حتى الآن:\n<<<\n'+partial.slice(-8000)+'\n>>>\nأكمل الكتابة من النقطة التي توقفت عندها بالضبط، ولا تكرر أي جزء مكتوب، ولا تكتب أي مقدمة أو تعليق. إذا توقفت داخل كتلة كود فأكمل الكود مباشرة من نفس السطر.'});
         if(lastCall.finish==='length'||fencesOpen(fe.content)){fe.cut=true;fe.done=false;}else{fe.done=true;fe.cut=false;}
         cur.tested=false;cur.verified=false;
@@ -1844,16 +1846,16 @@ async function attachmentParts(){
   partsCache={pid:cur.id,n:entries.length,parts};
   return parts;
 }
-async function ask({model,system,user,maxTokens,effort,reasoningMax,onDelta,onReason,signal}){
+async function ask({model,system,user,maxTokens,effort,reasoningMax,onDelta,onReason,signal,onAlive}){
   const parts=await attachmentParts();
   const msgs=c=>[{role:'system',content:system},{role:'user',content:c}];
-  if(!parts.length)return callModel({model,messages:msgs(user),maxTokens,effort,reasoningMax,onDelta,onReason,signal});
-  try{return await callModel({model,messages:msgs([...parts,{type:'text',text:user}]),maxTokens,effort,reasoningMax,onDelta,onReason,signal});}
+  if(!parts.length)return callModel({model,messages:msgs(user),maxTokens,effort,reasoningMax,onDelta,onReason,signal,onAlive});
+  try{return await callModel({model,messages:msgs([...parts,{type:'text',text:user}]),maxTokens,effort,reasoningMax,onDelta,onReason,signal,onAlive});}
   catch(err){
     if(err.name==='AbortError'||!/^4\d\d/.test(err.message||''))throw err;
     const t=parts.filter(p=>p.type==='text');
     t.push({type:'text',text:'(ملاحظة: يوجد مرفقات مرئية لم تستطع قراءتها مباشرة؛ اعتمد على ما يذكره زملاؤك عنها.)'});
-    return callModel({model,messages:msgs([...t,{type:'text',text:user}]),maxTokens,effort,reasoningMax,onDelta,onReason,signal});
+    return callModel({model,messages:msgs([...t,{type:'text',text:user}]),maxTokens,effort,reasoningMax,onDelta,onReason,signal,onAlive});
   }
 }
 
