@@ -404,6 +404,7 @@ body:not(.owner) [data-owner]{display:none!important}
   <div class="dbody">
     <fieldset>
       <legend>OpenRouter</legend>
+      <div style="margin-bottom:8px"><button class="btn sm" type="button" id="errLogBtn">🧾 سجل الأخطاء</button> <span class="small">كل خطأ أو رد فاضي أو انقطاع ينسجل هنا بتفاصيله، وتقدر تنسخه وترسله.</span></div>
       <label class="f">مفتاح API
         <div style="display:flex;gap:6px">
           <input type="password" id="sKey" class="ltr" placeholder="sk-or-v1-..." autocomplete="off">
@@ -706,6 +707,12 @@ jobs:
 </dialog>
 <div id="srvGate" hidden><div class="sgbox"><h3>المختبر الخاص</h3><p>هذي النسخة على سيرفر بنتارا ومحمية. افتحها من تطبيق بنتارا: <b>لوحة التحكم ← المختبر</b>، أو الصق رمز الدخول.</p><input id="sgTok" class="ltr" placeholder="رمز الدخول" autocomplete="off"><button class="btn primary" id="sgGo">دخول</button><div class="small" id="sgMsg"></div></div></div>
 
+<dialog id="errDlg">
+  <div class="dhead"><h3>🧾 سجل الأخطاء</h3><button class="btn sm" data-close>✕</button></div>
+  <div class="dbody"><div class="small">آخر الأخطاء من الأحدث. اضغط «نسخ للإرسال» والصقه في المحادثة عشان أعرف وين المشكلة بالضبط. السجل ما فيه مفاتيح ولا محتوى مشاريعك.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn sm primary" id="errCopy">📋 نسخ للإرسال</button><button class="btn sm" id="errClear">مسح السجل</button></div>
+    <div id="errList"></div></div>
+</dialog>
 <datalist id="modelList"></datalist>
 <div id="toast"></div>
 
@@ -715,7 +722,7 @@ jobs:
 const SRV=/^\/lab\/?$/.test(location.pathname);
 let srvTok='';try{srvTok=localStorage.getItem('rt_srv')||'';}catch(e){}
 (function(){const m=location.hash.match(/app=([^&]+)/);if(m){srvTok=decodeURIComponent(m[1]);try{localStorage.setItem('rt_srv',srvTok);}catch(e){}history.replaceState(null,'',location.pathname);}})();
-const SYNC_KEYS=['rt_projects','rt_cur','rt_accounts','rt_account','rt_evals','rt_stats','rt_cfg','rt_ui','rt_media'];
+const SYNC_KEYS=['rt_projects','rt_cur','rt_accounts','rt_account','rt_evals','rt_stats','rt_cfg','rt_ui','rt_media','rt_errlog'];
 let srvOk=false,srvV=0,srvPushT=null,srvDirty=false;
 function srvHeaders(x){return Object.assign({'Authorization':'Bearer '+srvTok},x||{});}
 function orUrl(path){return SRV?'/api/lab/or/'+path:'https://openrouter.ai/api/v1/'+path;}
@@ -965,6 +972,20 @@ function welcome(){
 
 /* ---------- OpenRouter ---------- */
 let lastCall={};
+/* ---------- سجل الأخطاء ---------- */
+let errStep='';
+function reqInfo(b){return {max_tokens:b.max_tokens,reasoning:b.reasoning?JSON.stringify(b.reasoning):'—',msgs:(b.messages||[]).length,chars:JSON.stringify(b.messages||[]).length};}
+function errLog(x){try{const a=store.get('rt_errlog',[]);a.unshift(Object.assign({at:new Date().toISOString(),project:(typeof cur!=='undefined'&&cur)?cur.name:'',otype:(typeof cur!=='undefined'&&cur)?(OUT_LABEL[cur.outType]||cur.outType):'',step:errStep||'',srv:SRV?'السيرفر':'المتصفح'},x,{outTok:x.out}));
+  store.set('rt_errlog',a.slice(0,200));}catch(e){}}
+function errText(a){return a.map(x=>[`[${x.at.replace('T',' ').slice(0,19)}] ${x.kind}${x.step?' · '+x.step:''}`,`المشروع: ${x.project||'—'} (${x.otype||'—'}) · التشغيل: ${x.srv}`,`النموذج: ${x.model||'—'}`,
+  x.status?`HTTP ${x.status}`:'',x.finish?`سبب التوقف: ${x.finish}`:'',x.outTok!=null&&x.kind!=='خطأ من المزوّد'?`الرموز: ${x.outTok||0} (منها تفكير ${x.think||0})${x.chars!=null?' · نص مكتوب '+x.chars+' حرف':''}`:'',
+  x.req?`الطلب: max_tokens=${x.req.max_tokens} · reasoning=${x.req.reasoning} · رسائل=${x.req.msgs} · حجم=${x.req.chars} حرف`:'',x.msg?`الرسالة: ${x.msg}`:''].filter(Boolean).join('\n')).join('\n\n');}
+function openErrLog(){const a=store.get('rt_errlog',[]);
+  $('#errList').innerHTML=a.length?a.map(x=>`<pre class="small" style="white-space:pre-wrap;border:1px solid var(--line);border-radius:10px;padding:8px;margin:0 0 8px;direction:auto">${esc(errText([x]))}</pre>`).join(''):'<div class="small">السجل فاضي ✓</div>';
+  $('#errDlg').showModal();}
+$('#errLogBtn')&&($('#errLogBtn').onclick=openErrLog);
+document.getElementById('errCopy').onclick=async()=>{const s='سجل أخطاء المختبر\n\n'+errText(store.get('rt_errlog',[]).slice(0,30));try{await navigator.clipboard.writeText(s);toast('✓ نُسخ السجل، الصقه في المحادثة');}catch(e){toast('تعذّر النسخ');}};
+document.getElementById('errClear').onclick=()=>{if(!confirm('مسح سجل الأخطاء؟'))return;store.set('rt_errlog',[]);openErrLog();};
 async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,onReason,signal,noTrack,onAlive}){
   let rlen=0;lastCall={};
   const body={model,messages,max_tokens:maxTokens,temperature:cfg.temperature,stream:true};
@@ -975,7 +996,7 @@ async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,o
     headers:orHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
   let res=await go();
   if(!res.ok&&res.status===400&&body.reasoning&&body.reasoning.enabled===false){body.reasoning={effort:'low',exclude:true};res=await go();if(!res.ok&&res.status===400){delete body.reasoning;res=await go();}}
-  if(!res.ok){const t=await res.text();let msg=t;try{msg=JSON.parse(t).error.message}catch(e){}throw new Error(res.status+': '+msg);}
+  if(!res.ok){const t=await res.text();let msg=t;try{msg=JSON.parse(t).error.message}catch(e){}errLog({kind:'خطأ من المزوّد',model,status:res.status,msg:String(msg).slice(0,600),req:reqInfo(body)});throw new Error(res.status+': '+msg);}
   const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='',usage=null;
   while(true){
     const {done,value}=await reader.read();if(done)break;onAlive&&onAlive();
@@ -996,6 +1017,8 @@ async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,o
     }
   }
   if(usage){lastCall.out=usage.completion_tokens;lastCall.think=usage.completion_tokens_details&&usage.completion_tokens_details.reasoning_tokens;}
+  if(!full.trim()&&!(signal&&signal.aborted))errLog({kind:'رد فاضي',model,finish:lastCall.finish||'',out:lastCall.out||0,think:lastCall.think||0,req:reqInfo(body)});
+  else if(lastCall.finish==='length')errLog({kind:'انقطع عند الحد',model,finish:'length',out:lastCall.out||0,think:lastCall.think||0,chars:full.length,req:reqInfo(body)});
   if(!noTrack)addUsage(usage);
   return full;
 }
@@ -1102,6 +1125,7 @@ const finalSilence=()=>Math.min(300000,180000+Math.floor(transcriptText().length
 const finalMax=()=>cur.outType==='flutter'?Math.max(cfg.finalMaxTokens,32000):cfg.finalMaxTokens;
 const finalThink=()=>Math.max(1024,Math.min(8000,Math.floor(finalMax()/4)));
 const EMPTY_FINAL='⚠️ انتهى رد رئيس الجلسة بدون أي نص (غالباً استهلك التفكير كل الحد المسموح). لا تُعِد المحاولة بنفس النموذج: غيّر نموذج رئيس الجلسة من الإعدادات (مثل anthropic/claude-opus-5.5)، ثم اضغط «↻ أكمل إلى الخلاصة».';
+const ERRHINT='\n\n🧾 التفاصيل في: الإعدادات ← سجل الأخطاء.';
 const SILENT_FINAL='⏱ توقفت الخلاصة لأن الاتصال بالنموذج انقطع: ما وصل منه أي شيء (لا نص ولا إشارة معالجة) لمدة 3 دقائق أو أكثر. غالباً عطل مؤقت عند المزوّد؛ اضغط «↻ أكمل إلى الخلاصة» للمحاولة مرة ثانية، ولو تكرر غيّر نموذج الخلاصة من الإعدادات.';
 const FINAL_SILENCE=120000;
 function silenceGuard(parent,ms){
@@ -1148,6 +1172,7 @@ ${src}
 3) حافظ على صيغة كتل الملفات حرفياً كما هي (سطر FILE: ثم كتلة الكود)، واكتب كل ملف كاملاً، ولا تختصر أي ملف بعبارات مثل "بقية الكود كما هو".
 4) لا تغيّر وظائف التطبيق أو تصميمه إلا بالقدر اللازم لسد الثغرة.`;}
 async function securityAudit(sig,src){
+  errStep='الفحص الأمني';
   addEntry({type:'round',content:'🛡 الفحص الأمني'});
   setSpeaking('__mod',true);
   const e={type:'final',sec:true,name:'🛡 المدقق الأمني',model:secModel(),color:'#0f766e',content:''};
@@ -1168,6 +1193,7 @@ async function securityAudit(sig,src){
 }
 async function maybeSecure(sig,fe){if(cfg.secOn!==false&&isCode()&&fe&&fe.done&&!fe.sec&&!fe.failed)await securityAudit(sig,fe.content);}
 async function finalize(sig){
+  errStep='الخلاصة';
   addEntry({type:'round',content:'الخلاصة'});
   setSpeaking('__mod',true);
   const e={type:'final',name:cfg.moderator.name,model:finalModel(),color:cfg.moderator.color,content:''};
@@ -1185,15 +1211,15 @@ async function finalize(sig){
     ];
     for(const [label,o] of tries){
       if(String(out||'').trim()||sig.aborted)break;
-      toast('الخلاصة رجعت فاضية؛ نعيد المحاولة '+label+'…');
+      toast('الخلاصة رجعت فاضية؛ نعيد المحاولة '+label+'…');errStep='الخلاصة — محاولة '+label;
       e.content='';if(o.model)e.model=o.model;refresh(e);
       out=await ask(Object.assign({},req,o));
     }
     if(String(out||'').trim()){cur.tested=false;cur.verified=false;}
-    if(!String(out||'').trim()){e.content=EMPTY_FINAL+(lastCall.out?'\n\n(استهلك '+lastCall.out.toLocaleString('en')+' رمزاً'+(lastCall.think?'، منها '+lastCall.think.toLocaleString('en')+' في التفكير المخفي':'')+(lastCall.finish?' — سبب التوقف: '+lastCall.finish:'')+')':'');e.failed=true;}else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصلت الخلاصة للحد قبل أن تكتمل. اضغط «↻ أكمل إلى الخلاصة» لإكمالها من نفس النقطة.');}
+    if(!String(out||'').trim()){e.content=EMPTY_FINAL+(lastCall.out?'\n\n(استهلك '+lastCall.out.toLocaleString('en')+' رمزاً'+(lastCall.think?'، منها '+lastCall.think.toLocaleString('en')+' في التفكير المخفي':'')+(lastCall.finish?' — سبب التوقف: '+lastCall.finish:'')+')':'')+ERRHINT;e.failed=true;}else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصلت الخلاصة للحد قبل أن تكتمل. اضغط «↻ أكمل إلى الخلاصة» لإكمالها من نفس النقطة.');}
     else e.done=true;
   }catch(err){
-    if(err.name==='AbortError'&&g.silent&&!String(e.content||'').trim()){e.content=SILENT_FINAL;e.failed=true;}
+    if(err.name==='AbortError'&&g.silent&&!String(e.content||'').trim()){e.content=SILENT_FINAL+ERRHINT;e.failed=true;errLog({kind:'انقطاع (لا نشاط من الاتصال)',model:e.model});}
     else if(err.name==='AbortError'){refresh(e);throw err;}
     else
     {e.content=(e.content?e.content+'\n\n':'')+'⚠️ تعذّرت كتابة الخلاصة: '+err.message;e.failed=true;}
