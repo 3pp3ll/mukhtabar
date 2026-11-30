@@ -974,7 +974,7 @@ async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,o
   const go=()=>fetch(orUrl('chat/completions'),{method:'POST',signal,
     headers:orHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
   let res=await go();
-  if(!res.ok&&res.status===400&&body.reasoning&&body.reasoning.enabled===false){delete body.reasoning;res=await go();}
+  if(!res.ok&&res.status===400&&body.reasoning&&body.reasoning.enabled===false){body.reasoning={effort:'low',exclude:true};res=await go();if(!res.ok&&res.status===400){delete body.reasoning;res=await go();}}
   if(!res.ok){const t=await res.text();let msg=t;try{msg=JSON.parse(t).error.message}catch(e){}throw new Error(res.status+': '+msg);}
   const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='',usage=null;
   while(true){
@@ -1174,13 +1174,20 @@ async function finalize(sig){
   const el=addEntry(e);
   const g=silenceGuard(sig,finalSilence());const sd=streamInto(e);
   try{
-    const req={model:finalModel(),signal:g.signal,maxTokens:finalMax(),effort:cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g.got();sd(t);},onReason:thinkInto(e),onAlive:g.ping,system:modSystem(),
+    const req={model:finalModel(),signal:g.signal,maxTokens:finalMax(),effort:isCode()?'off':cfg.finalEffort,reasoningMax:isCode()?0:finalThink(),onDelta:t=>{g.got();sd(t);},onReason:thinkInto(e),onAlive:g.ping,system:modSystem(),
       user:transcriptText()+'\n\n---\n'+finalPrompt()};
     let out=await ask(req);
-    if(!String(out||'').trim()&&!sig.aborted){
-      // النموذج صرف كل الحد في التفكير المخفي: نعيد الكتابة مرة وحدة بدون تفكير (النقاش أصلاً انتهى).
-      toast('رئيس الجلسة صرف الحد كله في التفكير؛ نعيد كتابة الخلاصة مباشرة بدون تفكير…');
-      e.content='';refresh(e);out=await ask(Object.assign({},req,{effort:'off',reasoningMax:0}));
+    // لو صرف النموذج الحد كله في التفكير المخفي: محاولات تلقائية متدرجة (مثل سيرفر بنتارا).
+    const tries=[
+      ...(isCode()?[]:[['بدون تفكير',{effort:'off',reasoningMax:0}]]),
+      ['بتفكير قليل وحد مضاعف',{effort:'low',reasoningMax:2000,maxTokens:Math.max(64000,finalMax()*2)}],
+      ['بنموذج رئيس الجلسة الأساسي',{model:cfg.moderator.model||'anthropic/claude-opus-5.5',effort:'low',reasoningMax:2000,maxTokens:Math.max(64000,finalMax()*2)}],
+    ];
+    for(const [label,o] of tries){
+      if(String(out||'').trim()||sig.aborted)break;
+      toast('الخلاصة رجعت فاضية؛ نعيد المحاولة '+label+'…');
+      e.content='';if(o.model)e.model=o.model;refresh(e);
+      out=await ask(Object.assign({},req,o));
     }
     if(String(out||'').trim()){cur.tested=false;cur.verified=false;}
     if(!String(out||'').trim()){e.content=EMPTY_FINAL+(lastCall.out?'\n\n(استهلك '+lastCall.out.toLocaleString('en')+' رمزاً'+(lastCall.think?'، منها '+lastCall.think.toLocaleString('en')+' في التفكير المخفي':'')+(lastCall.finish?' — سبب التوقف: '+lastCall.finish:'')+')':'');e.failed=true;}else if(lastCall.finish==='length'||fencesOpen(out)){e.cut=true;toast('وصلت الخلاصة للحد قبل أن تكتمل. اضغط «↻ أكمل إلى الخلاصة» لإكمالها من نفس النقطة.');}
@@ -1238,7 +1245,7 @@ async function resumeFinal(){
       refresh(fe);setSpeaking('__mod',true);
       const onD=streamInto(fe);const g2=silenceGuard(sig,finalSilence());fe.model=fe.sec?secModel():finalModel();
       try{
-        await ask({model:fe.sec?secModel():finalModel(),signal:g2.signal,maxTokens:fe.sec?finalMax()+6000:finalMax(),effort:fe.sec?'high':cfg.finalEffort,reasoningMax:finalThink(),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:fe.sec?SEC_SYSTEM:modSystem(),
+        await ask({model:fe.sec?secModel():finalModel(),signal:g2.signal,maxTokens:fe.sec?finalMax()+6000:finalMax(),effort:fe.sec?'low':(isCode()?'off':cfg.finalEffort),reasoningMax:fe.sec?4000:(isCode()?0:finalThink()),onDelta:t=>{g2.got();onD(partial+t);},onReason:thinkInto(fe),onAlive:g2.ping,system:fe.sec?SEC_SYSTEM:modSystem(),
           user:(fe.sec&&secSrc?secPrompt(secSrc.content):tx+'\n\n---\n'+finalPrompt())+'\n\n---\nملاحظة مهمة: كنت تكتب هذه الخلاصة وانقطعت الكتابة. هذه نهاية ما كتبته حتى الآن:\n<<<\n'+partial.slice(-8000)+'\n>>>\nأكمل الكتابة من النقطة التي توقفت عندها بالضبط، ولا تكرر أي جزء مكتوب، ولا تكتب أي مقدمة أو تعليق. إذا توقفت داخل كتلة كود فأكمل الكود مباشرة من نفس السطر.'});
         if(lastCall.finish==='length'||fencesOpen(fe.content)){fe.cut=true;fe.done=false;}else{fe.done=true;fe.cut=false;}
         cur.tested=false;cur.verified=false;
