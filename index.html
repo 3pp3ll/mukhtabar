@@ -383,7 +383,7 @@ body:not(.owner) [data-owner]{display:none!important}
         <div class="toolbar">
           <span class="small">المشروع:</span><span class="curproj" id="curProj"></span>
           <span class="sp"></span>
-          <span class="small">نوع المخرج:</span><select id="outSel" title="نوع المخرج"><option value="auto">تلقائي</option><option value="web">صفحة إلكترونية</option><option value="app">تطبيق ويب</option><option value="flutter">تطبيق Flutter</option><option value="text">نصوص وتحليل</option><option value="plan">خطة عمل</option><option value="research">بحث ودراسة</option><option value="study">دراسة جدوى ومالية</option></select>
+          <span class="small">نوع المخرج:</span><select id="outSel" title="نوع المخرج"><option value="auto">تلقائي</option><option value="web">صفحة إلكترونية</option><option value="app">تطبيق ويب</option><option value="mvp">نسخة أولية MVP</option><option value="flutter">تطبيق Flutter</option><option value="text">نصوص وتحليل</option><option value="plan">خطة عمل</option><option value="research">بحث ودراسة</option><option value="study">دراسة جدوى ومالية</option></select>
         </div>
         <div class="resume" id="resumeBar" hidden><span>⏸ انقطعت الجلسة قبل اكتمال الخلاصة. النقاش محفوظ، ويمكن كتابة الخلاصة الآن بدون إعادته. وإذا أردت تعديلاً (مثل الألوان)، اكتبه في الخانة ثم اضغط الزر.</span><button class="btn sm primary" id="resumeBtn" type="button">↻ أكمل إلى الخلاصة</button></div>
         <div class="pending" id="pending"></div>
@@ -901,7 +901,7 @@ function plannedFiles(text){
   return (m[0].match(/^\s*\d+[.)-]\s*`?[\w./-]+\.\w+/gm)||[]).length;
 }
 function fileProgress(e){
-  if(!['flutter','web','app'].includes(cur.outType))return;
+  if(!['flutter','mvp','web','app'].includes(cur.outType))return;
   const files=extractFiles(e.content||'');
   const n=files.length;
   if(n>(e.filesSeen||0)){
@@ -1024,12 +1024,13 @@ async function callModel({model,messages,maxTokens,effort,reasoningMax,onDelta,o
 }
 
 /* ---------- prompts ---------- */
-const OUT_LABEL={auto:'تلقائي',web:'صفحة إلكترونية',app:'تطبيق ويب',flutter:'تطبيق Flutter',text:'نصوص وتحليل',plan:'خطة عمل',research:'بحث ودراسة',study:'دراسة جدوى ومالية'};
+const OUT_LABEL={auto:'تلقائي',web:'صفحة إلكترونية',app:'تطبيق ويب',mvp:'نسخة أولية MVP',flutter:'تطبيق Flutter',text:'نصوص وتحليل',plan:'خطة عمل',research:'بحث ودراسة',study:'دراسة جدوى ومالية'};
 function outRule(){
   const t=cur.outType||'auto';
   const html='ملف HTML كاملاً واحداً قائماً بذاته داخل كتلة ```html ... ``` يعمل مباشرة في المتصفح (CSS وJS بداخله، ويمكنه تحميل مكتبات من cdnjs أو jsdelivr)، بلغة صاحب الطاولة واتجاهها (RTL إذا كانت عربية)، بمحتوى أو بيانات تجريبية واقعية إن لم يقدّم المستخدم بيانات، وتصميم احترافي متجاوب مع الجوال';
   if(t==='web')return 'نوع المخرج المطلوب: صفحة إلكترونية. يجب أن يتضمن "الحل المتفق عليه" '+html+'. اجعلها صفحة متكاملة بأقسام واضحة تناسب المشروع (مثل الواجهة الرئيسية، المزايا، التفاصيل، الدعوة لاتخاذ إجراء، التذييل).';
   if(t==='app')return 'نوع المخرج المطلوب: تطبيق ويب. يجب أن يتضمن "الحل المتفق عليه" '+html+'. اجعله تطبيقاً تفاعلياً يعمل فعلاً: شاشات متعددة مع تنقّل، نماذج إدخال تعمل، حفظ البيانات في localStorage داخل try/catch، وتصميم بأسلوب تطبيقات الجوال.';
+  if(t==='mvp')return 'نوع المخرج المطلوب: نسخة أولية MVP بتقنية Flutter. الهدف أصغر نسخة تعمل فعلاً وتثبت الفكرة، لا التطبيق الكامل. ابدأ بقسم قصير "نطاق النسخة الأولية": الميزة الأساسية الواحدة والمسار الرئيسي للمستخدم من البداية للنهاية. اكتب مشروع Flutter قابلاً للبناء (Dart 3، Material 3، null safety) يشمل pubspec.yaml وملفات lib/ فقط، بحد أقصى 10 ملفات و2 إلى 5 شاشات. البيانات محلية (shared_preferences أو بيانات تجريبية داخل الكود) بدون خادم أو Firebase أو دفع، إلا إذا كانت الفكرة لا تعمل بدونها فاشرح السبب واجعلها في أبسط صورة. واجهة نظيفة بسيطة بلغة صاحب الطاولة واتجاهها (للعربية: RTL مع flutter_localizations وlocale ar). أقل عدد من الحزم الخارجية ومن المعروفة فقط. لا تكتب مجلدات المنصات (android وios وweb). مهم جداً: اكتب كل ملف في كتلة كود مستقلة، وقبلها مباشرة سطر بهذا الشكل بالضبط: FILE: المسار (مثل FILE: lib/main.dart). اكتب كل ملف كاملاً ولا تضع "..." بدل الكود. اختم بقسم "مؤجل للنسخة الكاملة" فيه الميزات التي تركتها عمداً، وقسم "كيف نختبر النسخة" بخطوات قصيرة.';
   if(t==='flutter')return 'نوع المخرج المطلوب: تطبيق Flutter. اكتب مشروع Flutter كاملاً قابلاً للبناء (Dart 3، Material 3، null safety)، يشمل pubspec.yaml وكل ملفات lib/ (الشاشات، الويدجتس، النماذج، إدارة الحالة). صمّم واجهات التطبيق كاملة وبشكل احترافي، بلغة صاحب الطاولة واتجاهها (للعربية: RTL مع flutter_localizations وlocale ar). استخدم أقل عدد ممكن من الحزم الخارجية ومن الحزم المعروفة فقط. لا تكتب مجلدات المنصات (android وios وweb) لأنها تُولَّد آلياً عند البناء. مهم جداً: اكتب كل ملف في كتلة كود مستقلة، وقبلها مباشرة سطر بهذا الشكل بالضبط: FILE: المسار (مثل FILE: lib/main.dart). اكتب كل ملف كاملاً ولا تضع "..." بدل الكود.';
   const noCode=' لا تكتب أي كود HTML أو برمجة، واكتب بعناوين Markdown وجداول واضحة.';
   if(t==='plan')return 'نوع المخرج المطلوب: خطة عمل تنفيذية.'+noCode+' يجب أن يتضمن "الحل المتفق عليه": ملخصاً تنفيذياً، والأهداف القابلة للقياس، ومراحل التنفيذ في جدول (المرحلة، المدة، المهام، المسؤول، المخرج)، والميزانية التقديرية في جدول، والمخاطر وطرق تفاديها، ومؤشرات النجاح، وأول 3 خطوات يبدأ بها صاحب الطاولة هذا الأسبوع.';
@@ -1120,9 +1121,9 @@ async function auditCheck(sig){
   }catch(err){if(err.name==='AbortError')throw err;addEntry({type:'error',content:'تعذّر تدقيق الإجماع: '+err.message});return null;}
   finally{setSpeaking('__mod',false);}
 }
-const finalModel=()=>(['flutter','web','app'].includes(cur.outType)&&cfg.moderator.codeModel)?cfg.moderator.codeModel:cfg.moderator.model;
+const finalModel=()=>(['flutter','mvp','web','app'].includes(cur.outType)&&cfg.moderator.codeModel)?cfg.moderator.codeModel:cfg.moderator.model;
 const finalSilence=()=>Math.min(300000,180000+Math.floor(transcriptText().length/2000)*1000);
-const finalMax=()=>cur.outType==='flutter'?Math.max(cfg.finalMaxTokens,32000):cfg.finalMaxTokens;
+const finalMax=()=>cur.outType==='flutter'?Math.max(cfg.finalMaxTokens,32000):cur.outType==='mvp'?Math.max(cfg.finalMaxTokens,24000):cfg.finalMaxTokens;
 const finalThink=()=>Math.max(1024,Math.min(8000,Math.floor(finalMax()/4)));
 const EMPTY_FINAL='⚠️ انتهى رد رئيس الجلسة بدون أي نص (غالباً استهلك التفكير كل الحد المسموح). لا تُعِد المحاولة بنفس النموذج: غيّر نموذج رئيس الجلسة من الإعدادات (مثل anthropic/claude-opus-5.5)، ثم اضغط «↻ أكمل إلى الخلاصة».';
 const ERRHINT='\n\n🧾 التفاصيل في: الإعدادات ← سجل الأخطاء.';
@@ -1148,7 +1149,7 @@ function finalPrompt(){
 ## نقاط الخلاف المتبقية
 (إن وُجدت: ما هي، ومن قالها، ولماذا رجّحت ما رجّحته. إن لم توجد فاذكر ذلك)
 ## الخطوات التالية
-${['flutter','web','app'].includes(cur.outType)?'\nتنظيم الملفات: ابدأ قسم "الحل المتفق عليه" بقائمة عنوانها "خطة الملفات" فيها كل الملفات التي ستكتبها مرقّمة بالترتيب (المسار ووظيفته في سطر)، ثم اكتب الملفات بنفس الترتيب تماماً، كل ملف كاملاً قبل الانتقال للذي بعده.\n':''}
+${['flutter','mvp','web','app'].includes(cur.outType)?'\nتنظيم الملفات: ابدأ قسم "الحل المتفق عليه" بقائمة عنوانها "خطة الملفات" فيها كل الملفات التي ستكتبها مرقّمة بالترتيب (المسار ووظيفته في سطر)، ثم اكتب الملفات بنفس الترتيب تماماً، كل ملف كاملاً قبل الانتقال للذي بعده.\n':''}
 مهم: ${outRule()}
 إذا رفض رئيس الجلسة إجماعاً سابقاً وأدار جولة تصحيح، فابنِ الخلاصة على الطريقة المصحّحة ولا تعُد إلى الحل المرفوض، واذكر في "نقاط الخلاف المتبقية" أي خطأ لم يُحسم.
 التزم بأي طلب أو تعديل كتبه صاحب الطاولة في آخر مداخلاته، فهو مقدَّم على ما اتفق عليه الأعضاء.`;
@@ -1156,7 +1157,7 @@ ${['flutter','web','app'].includes(cur.outType)?'\nتنظيم الملفات: ا
 /* ---------- 🛡 المدقق الأمني ---------- */
 function lastFinal(){for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='user')return null;if(x.type==='final')return x;}return null;}
 function srcFinal(fe){const i=entries.indexOf(fe);for(let k=i-1;k>=0;k--){const x=entries[k];if(x.type==='user')return null;if(x.type==='final'&&!x.sec)return x;}return null;}
-const isCode=()=>['flutter','web','app'].includes(cur.outType);
+const isCode=()=>['flutter','mvp','web','app'].includes(cur.outType);
 const secModel=()=>cfg.secModel||'anthropic/claude-opus-5.5';
 const SEC_SYSTEM=`أنت «المدقق الأمني» في الطاولة: مهندس أمن تطبيقات خبير، دورك دفاعي فقط: تراجع الكود الذي كتبته الطاولة وتسدّ ثغراته قبل تسليمه لصاحب المشروع.
 افحص بعناية: الأسرار والمفاتيح المكتوبة داخل الكود، حقن المدخلات (XSS وSQL/NoSQL وحقن الأوامر)، التحقق من الهوية والصلاحيات (هل يقدر مستخدم يصل لبيانات غيره IDOR، هل الحماية في الخادم وليست في الواجهة فقط)، قواعد Firestore/Storage، تخزين البيانات الحساسة والتوكنات في الجهاز، CORS وترويسات الأمان، رفع الملفات، التحقق من البيانات في الخادم، الأخطاء التي تكشف تفاصيل داخلية، المكتبات القديمة أو غير الموثوقة، والدفع والرصيد.
@@ -1545,7 +1546,7 @@ async function downloadZip(files){
   try{
     const Z=await loadJSZip();const z=new Z();const root=slugify(cur.name);
     files.forEach(f=>z.file(root+'/'+f.path,f.content));
-    if(cur.outType==='flutter')z.file(root+'/.github/workflows/flutter-build.yml',WORKFLOW());
+    if(cur.outType==='flutter'||cur.outType==='mvp')z.file(root+'/.github/workflows/flutter-build.yml',WORKFLOW());
     const blob=await z.generateAsync({type:'blob'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=root+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
   }catch(err){toast(err.message);}
