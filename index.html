@@ -405,6 +405,7 @@ body:not(.owner) [data-owner]{display:none!important}
   <div class="dbody">
     <fieldset>
       <legend>OpenRouter</legend>
+      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-01 · 3</b></div>
       <div style="margin-bottom:8px"><button class="btn sm" type="button" id="errLogBtn">🧾 سجل الأخطاء</button> <span class="small">كل خطأ أو رد فاضي أو انقطاع ينسجل هنا بتفاصيله، وتقدر تنسخه وترسله.</span></div>
       <label class="f">مفتاح API
         <div style="display:flex;gap:6px">
@@ -2324,7 +2325,12 @@ async function traceSvg(im,btn){
     let seen=0;for(let k=3;k<data.data.length;k+=4*97){if(data.data[k]>0){seen++;if(seen>20)break;}}
     if(seen<=20)throw new Error('المتصفح منع قراءة الصورة (غالباً إعداد خصوصية). جرّب متصفح Chrome، أو استخدم Recraft Vector للـ SVG');
     const svg=ImageTracer.imagedataToSVG(data,{numberofcolors:24,ltres:1,qtres:1,pathomit:8,blurradius:0,roundcoords:1,viewbox:true,colorsampling:2,colorquantcycles:3});
-    dlHref(URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),'pentara-image.svg');
+    let out=svg;
+    if((svg.match(/<path/g)||[]).length<=1){
+      // التحويل ما طلع رسم: نغلّف الصورة الأصلية داخل SVG بدل ملف فاضي (يفتح ويطبع بنفس الجودة، لكنه غير متجه).
+      const png=c.toDataURL('image/png');out=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><image width="${w}" height="${h}" href="${png}" xlink:href="${png}"/></svg>`;
+      toast('التحويل المتجه ما نجح لهذي الصورة؛ نزّلتها SVG يحتوي الصورة نفسها');}
+    dlHref(URL.createObjectURL(new Blob([out],{type:'image/svg+xml'})),'pentara-image.svg');
   }catch(e){toast('✕ '+e.message);}
   finally{btn.disabled=false;btn.textContent=old;}}
 function savePng(im,url,mt,svg){
