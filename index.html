@@ -2313,10 +2313,17 @@ function loadTracer(){return tracerP=tracerP||new Promise((ok,no)=>{if(window.Im
 async function traceSvg(im,btn){
   const old=btn.textContent;btn.disabled=true;btn.textContent='جارٍ التحويل…';
   try{await loadTracer();await new Promise(r=>setTimeout(r,30));
-    const max=1024,sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));
-    const w=Math.round(im.naturalWidth*sc),h=Math.round(im.naturalHeight*sc);
-    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
-    const svg=ImageTracer.imagedataToSVG(x.getImageData(0,0,w,h),{numberofcolors:24,ltres:1,qtres:1,pathomit:8,blurradius:0,roundcoords:1,viewbox:true,colorsampling:2,colorquantcycles:3});
+    // نقرأ الصورة من ملفها مباشرة (مو من العنصر المعروض) عشان نضمن إنها مفكوكة بالكامل.
+    let src=im;try{src=await createImageBitmap(await (await fetch(im.currentSrc||im.src)).blob());}catch(e){if(im.decode)await im.decode().catch(()=>{});}
+    const nw=src.width||im.naturalWidth,nh=src.height||im.naturalHeight;if(!nw||!nh)throw new Error('الصورة ما اكتمل تحميلها، جرّب بعد ثواني');
+    const max=1024,sc=Math.min(1,max/Math.max(nw,nh));
+    const w=Math.round(nw*sc),h=Math.round(nh*sc);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
+    const data=x.getImageData(0,0,w,h);
+    // حماية: لو المتصفح رجّع صورة فاضية (بعض إعدادات الخصوصية تمنع قراءة الصور) ما ننزّل ملف فاضي.
+    let seen=0;for(let k=3;k<data.data.length;k+=4*97){if(data.data[k]>0){seen++;if(seen>20)break;}}
+    if(seen<=20)throw new Error('المتصفح منع قراءة الصورة (غالباً إعداد خصوصية). جرّب متصفح Chrome، أو استخدم Recraft Vector للـ SVG');
+    const svg=ImageTracer.imagedataToSVG(data,{numberofcolors:24,ltres:1,qtres:1,pathomit:8,blurradius:0,roundcoords:1,viewbox:true,colorsampling:2,colorquantcycles:3});
     dlHref(URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),'pentara-image.svg');
   }catch(e){toast('✕ '+e.message);}
   finally{btn.disabled=false;btn.textContent=old;}}
