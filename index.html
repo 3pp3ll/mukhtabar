@@ -405,7 +405,7 @@ body:not(.owner) [data-owner]{display:none!important}
   <div class="dbody">
     <fieldset>
       <legend>OpenRouter</legend>
-      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-01 · 5</b></div>
+      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-01 · 7</b></div>
       <div style="margin-bottom:8px"><button class="btn sm" type="button" id="errLogBtn">🧾 سجل الأخطاء</button> <span class="small">كل خطأ أو رد فاضي أو انقطاع ينسجل هنا بتفاصيله، وتقدر تنسخه وترسله.</span></div>
       <label class="f">مفتاح API
         <div style="display:flex;gap:6px">
@@ -687,6 +687,16 @@ jobs:
       <label class="f">النموذج<select id="imgModel"></select></label>
       <label class="f">اسم التصميم (يصير اسم الملف عند التحميل)<input type="text" id="imgName" maxlength="60" placeholder="مثال: شعار سرحة"></label>
       <label class="f">وصف الصورة<textarea id="imgPrompt" rows="3" placeholder="مثال: شعار بسيط لكافيه هادئ اسمه «فلان» بخط عربي، ألوان كحلي وبيج"></textarea></label>
+      <label class="f">نمط الكتابة داخل الصورة<select id="imgFont">
+        <option value="">كما في الوصف</option>
+        <option value="hand">خط يد عربي (طبيعي بالقلم)</option>
+        <option value="brush">خط يد بالفرشاة (حر وجريء)</option>
+        <option value="diwani">ديواني</option>
+        <option value="thuluth">ثلث</option>
+        <option value="ruqaa">رقعة</option>
+        <option value="kufi">كوفي هندسي</option>
+        <option value="modern">حديث بسيط (Sans)</option>
+      </select></label>
       <div class="srow"><label class="f">المقاس<select id="imgSize"><option value="">افتراضي</option><option>1024x1024</option><option>1536x1024</option><option>1024x1536</option><option>2048x2048</option><option value="2K">2K (دقة عالية)</option><option value="4K">4K (أعلى دقة، حسب النموذج)</option></select></label>
       <button class="btn primary" id="imgGo">إنشاء الصورة</button></div>
     </section>
@@ -2293,7 +2303,7 @@ function logMedia(e){mediaLog.unshift(e);mediaLog=mediaLog.slice(0,2000);store.s
 function fmtCost(c){return c==null?'غير معروفة':'$'+(+c).toFixed(c<0.1?4:3);}
 function mediaCard(kind,url,o){const el=document.createElement('div');el.className='scard';
   const svg=kind==='img'&&/svg/.test(o.mt||'');
-  const dl=kind==='img'?(`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-png>⤓ PNG</button>`+(svg?`<button class="btn sm" data-svg>⤓ SVG</button>`:`<button class="btn sm" data-trace title="تحويل الصورة إلى رسم متجه">⤓ SVG (تحويل)</button>`)+`</div>`)
+  const dl=kind==='img'?(`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-png>⤓ PNG</button>`+(svg?`<button class="btn sm" data-svg>⤓ SVG</button>`:`<button class="btn sm" data-trace="lite" title="رسم متجه خفيف: يزيل نقش الخلفية، ملف أصغر ويفتح بسرعة">⤓ SVG خفيف</button><button class="btn sm" data-trace="full" title="رسم متجه بكل التفاصيل: ملف كبير">⤓ SVG دقيق</button>`)+`</div>`)
     :`<button class="btn sm" data-vdl>⤓ تحميل الفيديو</button>`;
   el.innerHTML=(kind==='img'?`<img src="${url}" alt="">`:`<video src="${url}" controls playsinline></video>`)+
    `<div class="sm"><b>${fmtCost(o.cost)}${o.perSec?' · '+o.perSec:''}</b><span>${esc(o.model)} · ${o.secs} ث للإنشاء</span><span data-dim></span><span>${esc(o.prompt.slice(0,90))}</span>${dl}</div>`;
@@ -2303,7 +2313,7 @@ function mediaCard(kind,url,o){const el=document.createElement('div');el.classNa
     im.onload=()=>{el.querySelector('[data-dim]').textContent=(svg?'متجه SVG · ':'')+im.naturalWidth+'×'+im.naturalHeight+' بكسل · '+(o.mt||'image/png').replace('image/','').toUpperCase()+(svg?'':' · SVG بالتحويل، والأدق من Recraft Vector');};
     el.querySelector('[data-png]').onclick=()=>savePng(im,url,o.mt,svg,nm());
     const s=el.querySelector('[data-svg]');if(s)s.onclick=()=>dlHref(url,fname(nm(),'svg'));
-    const tr=el.querySelector('[data-trace]');if(tr)tr.onclick=()=>traceSvg(im,tr,nm());}
+    el.querySelectorAll('[data-trace]').forEach(tr=>tr.onclick=()=>traceSvg(im,tr,nm(),tr.dataset.trace));}
   return el;}
 function card(kind,url,o){const el=mediaCard(kind,url,o);$('#stOut').prepend(el);return el;}
 // تحويل أي صورة إلى PNG بدقتها الأصلية (وSVG إلى PNG بعرض 2048).
@@ -2315,7 +2325,12 @@ let tracerP=null;
 function loadTracer(){return tracerP=tracerP||new Promise((ok,no)=>{if(window.ImageTracer)return ok();const s=document.createElement('script');
   s.src='https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js';s.onload=()=>ok();s.onerror=()=>{tracerP=null;no(new Error('تعذّر تحميل أداة التحويل'));};document.head.appendChild(s);});}
 function fname(n,ext,def){const s=String(n||'').replace(/[\\/:*?"<>|\n\r\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);return (s||def||'pentara-image')+'.'+ext;}
-async function traceSvg(im,btn,name){
+// فلتر الوسيط: يزيل النقش والتشويش الصغير بدون ما يغيّر الألوان أو الحواف الكبيرة.
+function medianFilter(d,w,h,r){const o=new ImageData(w,h),a=d.data,b=o.data,win=new Array((2*r+1)*(2*r+1));
+  for(let y=0;y<h;y++)for(let X=0;X<w;X++){const p=(y*w+X)*4;for(let ch=0;ch<3;ch++){let n=0;
+    for(let dy=-r;dy<=r;dy++){const yy=y+dy<0?0:y+dy>=h?h-1:y+dy;for(let dx=-r;dx<=r;dx++){const xx=X+dx<0?0:X+dx>=w?w-1:X+dx;win[n++]=a[(yy*w+xx)*4+ch];}}
+    win.sort((m,q)=>m-q);b[p+ch]=win[n>>1];}b[p+3]=a[p+3];}return o;}
+async function traceSvg(im,btn,name,mode){
   const old=btn.textContent;btn.disabled=true;btn.textContent='جارٍ التحويل…';
   try{await loadTracer();await new Promise(r=>setTimeout(r,30));
     // نقرأ الصورة من ملفها مباشرة (مو من العنصر المعروض) عشان نضمن إنها مفكوكة بالكامل.
@@ -2328,13 +2343,14 @@ async function traceSvg(im,btn,name){
     // حماية: لو المتصفح رجّع صورة فاضية (بعض إعدادات الخصوصية تمنع قراءة الصور) ما ننزّل ملف فاضي.
     let seen=0;for(let k=3;k<data.data.length;k+=4*97){if(data.data[k]>0){seen++;if(seen>20)break;}}
     if(seen<=20)throw new Error('المتصفح منع قراءة الصورة (غالباً إعداد خصوصية). جرّب متصفح Chrome، أو استخدم Recraft Vector للـ SVG');
-    const svg=ImageTracer.imagedataToSVG(data,{numberofcolors:24,ltres:1,qtres:1,pathomit:8,blurradius:0,roundcoords:1,viewbox:true,colorsampling:2,colorquantcycles:3});
+    const lite=mode!=='full';
+    const svg=ImageTracer.imagedataToSVG(lite?medianFilter(data,w,h,2):data,lite?{numberofcolors:12,ltres:1,qtres:1,pathomit:16,blurradius:0,roundcoords:1,viewbox:true,colorsampling:2,colorquantcycles:3}:{numberofcolors:24,ltres:1,qtres:1,pathomit:8,blurradius:0,roundcoords:1,viewbox:true,colorsampling:2,colorquantcycles:3});
     let out=svg;
     if((svg.match(/<path/g)||[]).length<=1){
       // التحويل ما طلع رسم: نغلّف الصورة الأصلية داخل SVG بدل ملف فاضي (يفتح ويطبع بنفس الجودة، لكنه غير متجه).
       const png=c.toDataURL('image/png');out=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><image width="${w}" height="${h}" href="${png}" xlink:href="${png}"/></svg>`;
       toast('التحويل المتجه ما نجح لهذي الصورة؛ نزّلتها SVG يحتوي الصورة نفسها');}
-    dlHref(URL.createObjectURL(new Blob([out],{type:'image/svg+xml'})),fname(name,'svg'));
+    dlHref(URL.createObjectURL(new Blob([out],{type:'image/svg+xml'})),fname((name||'pentara-image')+(lite?'':' - دقيق'),'svg'));
   }catch(e){toast('✕ '+e.message);}
   finally{btn.disabled=false;btn.textContent=old;}}
 function savePng(im,url,mt,svg,name){
@@ -2345,7 +2361,15 @@ function savePng(im,url,mt,svg,name){
   c.toBlob(b=>{if(b)save(URL.createObjectURL(b));else toast('تعذّر تحويل الصورة');},'image/png');}
 function msg(t){$('#stMsg').textContent=t;}
 $('#imgGo').onclick=async()=>{
-  const model=$('#imgModel').value,prompt=$('#imgPrompt').value.trim();if(!prompt){msg('اكتب وصف الصورة');return;}
+  const FONT={hand:'All text in the image must be natural Arabic handwriting written with a pen: organic strokes, slight irregularity, authentic and legible, correct Arabic letter connections and dots.',
+    brush:'All text in the image must be expressive Arabic brush-script hand lettering: bold free brush strokes, energetic and legible, correct Arabic letter connections and dots.',
+    diwani:'All text in the image must be classical Arabic Diwani calligraphy: flowing elegant curves, correct letterforms and dots.',
+    thuluth:'All text in the image must be classical Arabic Thuluth calligraphy: majestic tall strokes, correct letterforms and dots.',
+    ruqaa:'All text in the image must be Arabic Ruqaa handwriting style: simple, compact, everyday handwritten calligraphy, correct letterforms and dots.',
+    kufi:'All text in the image must be geometric square Kufic Arabic lettering: clean straight lines and right angles, legible.',
+    modern:'All text in the image must be clean modern Arabic sans-serif typography, legible, correct letter connections.'};
+  const fk=$('#imgFont').value;
+  const model=$('#imgModel').value,prompt=($('#imgPrompt').value.trim()+(fk&&$('#imgPrompt').value.trim()?' '+FONT[fk]:'')).trim();if(!prompt){msg('اكتب وصف الصورة');return;}
   const b=$('#imgGo');b.disabled=true;const t0=Date.now();msg('جارٍ إنشاء الصورة…');
   try{const body={model,prompt,n:1};const sz=$('#imgSize').value;if(sz)body.size=sz;
     const r=await fetch(orUrl('images'),{method:'POST',headers:orHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
