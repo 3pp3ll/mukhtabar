@@ -2385,14 +2385,20 @@ $('#costClear').onclick=()=>{if(!confirm('مسح سجل تكاليف الصور 
 const blobCache={};let desOpen=null;
 function b64Blob(b64,mt){const s=atob(b64);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:mt});}
 const normP=s=>String(s||'').replace(/\s+/g,' ').trim();
+// نسخة المتصفح (بدون سيرفر): التصاميم تنحفظ في تخزين المتصفح IndexedDB على هذا الجهاز.
+function idb(){return new Promise((ok,no)=>{const q=indexedDB.open('pentara-lab',1);q.onupgradeneeded=()=>q.result.createObjectStore('media');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});}
+async function idbDo(mode,fn){const d=await idb();return new Promise((ok,no)=>{const tx=d.transaction('media',mode);const s=tx.objectStore('media');const r=fn(s);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>no(tx.error);});}
 async function saveDesign(ent,blob,el){
-  if(!SRV){return;}
   const tag=el&&el.querySelector('.sm');const note=document.createElement('span');note.textContent='جارٍ الحفظ في التصاميم…';if(tag)tag.appendChild(note);
+  if(!SRV){try{const id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await idbDo('readwrite',s=>s.put(blob,id));
+      ent.mid=id;blobCache[id]=URL.createObjectURL(blob);store.set('rt_media',mediaLog);note.textContent='✓ محفوظ في التصاميم (على هذا الجهاز)';}
+    catch(e){note.textContent='✕ ما انحفظ في التصاميم: '+(e&&e.message||e);}return;}
   try{const r=await fetch('/api/lab/media?mt='+encodeURIComponent(blob.type||ent.mt),{method:'POST',headers:srvHeaders({'Content-Type':'application/octet-stream'}),body:blob});
     const j=await r.json().catch(()=>({}));if(!r.ok||!j.id)throw new Error((j.error&&j.error.message)||j.error||r.status);
     ent.mid=j.id;blobCache[j.id]=URL.createObjectURL(blob);store.set('rt_media',mediaLog);note.textContent='✓ محفوظ في التصاميم';
   }catch(e){note.textContent='✕ ما انحفظ في التصاميم: '+e.message;}}
 async function mediaUrl(mid){if(blobCache[mid])return blobCache[mid];
+  if(mid[0]==='l'){const b=await idbDo('readonly',s=>s.get(mid));if(!b)throw new Error('غير موجود على هذا الجهاز');return blobCache[mid]=URL.createObjectURL(b);}
   const r=await fetch('/api/lab/media/'+mid,{headers:srvHeaders()});if(!r.ok)throw new Error(r.status);
   return blobCache[mid]=URL.createObjectURL(await r.blob());}
 function designGroups(){const g=new Map();
@@ -2400,7 +2406,6 @@ function designGroups(){const g=new Map();
   return [...g.entries()].map(([k,a])=>({k,items:a.sort((x,y)=>y.ts-x.ts)})).sort((x,y)=>y.items[0].ts-x.items[0].ts);}
 function fillThumb(box,e){mediaUrl(e.mid).then(u=>{box.innerHTML=e.t==='vid'?`<video src="${u}" muted playsinline></video>`:`<img src="${u}" alt="">`;}).catch(()=>{box.textContent='✕';});}
 function renderDesigns(){const body=$('#desBody');
-  if(!SRV){body.innerHTML='<div class="small">التصاميم تنحفظ في المختبر الخاص على السيرفر فقط. افتحه من تطبيق بنتارا: لوحة التحكم ← المختبر الخاص.</div>';return;}
   const groups=designGroups();
   if(desOpen!=null){const g=groups.find(x=>x.k===desOpen);if(g)return renderGroup(g);desOpen=null;}
   if(!groups.length){body.innerHTML='<div class="small">ما فيه تصاميم محفوظة للحين. كل صورة أو فيديو تنشئه من هنا ينحفظ تلقائياً، والتصاميم اللي لها نفس البرومبت تنجمع في مجموعة وحدة.</div>';return;}
@@ -2421,7 +2426,7 @@ function renderGroup(g){const body=$('#desBody');const cost=g.items.reduce((s,e)
   for(const e of g.items){const ph=document.createElement('div');ph.className='scard';ph.innerHTML='<div class="small" style="padding:30px;text-align:center">جارٍ التحميل…</div>';list.appendChild(ph);
     mediaUrl(e.mid).then(u=>{const el=mediaCard(e.t,u,{cost:e.cost,model:e.model,secs:e.secs,prompt:new Date(e.ts).toLocaleString('ar-SA-u-nu-latn')+(e.opt?' · '+e.opt:''),mt:e.mt,perSec:e.t==='vid'&&e.cost!=null&&e.dur?'$'+(e.cost/e.dur).toFixed(3)+'/ث':''});
       const del=document.createElement('button');del.className='btn sm';del.textContent='🗑 حذف';del.onclick=async()=>{if(!confirm('حذف هذا التصميم نهائياً؟'))return;
-        try{await fetch('/api/lab/media/'+e.mid,{method:'DELETE',headers:srvHeaders()});}catch(err){}
+        try{if(e.mid[0]==='l')await idbDo('readwrite',s=>s.delete(e.mid));else await fetch('/api/lab/media/'+e.mid,{method:'DELETE',headers:srvHeaders()});}catch(err){}
         delete e.mid;e.del=1;store.set('rt_media',mediaLog);renderDesigns();};
       el.querySelector('.sm').appendChild(del);ph.replaceWith(el);}).catch(()=>{ph.innerHTML='<div class="small" style="padding:20px">✕ تعذّر تحميل التصميم</div>';});}}
 })();
