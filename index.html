@@ -189,7 +189,7 @@ body.cdrag .cbox textarea{transition:none}
 .stabs{display:flex;gap:6px;flex-wrap:wrap}.stabs .on{background:var(--accent,#7b5cff);color:#fff;border-color:transparent}
 #studio section{display:flex;flex-direction:column;gap:10px}
 .srow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.srow label.f{flex:1;min-width:110px}
-#studio select,#studio textarea,#sgTok{font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg,transparent);color:var(--ink);width:100%}
+#studio select,#studio textarea,#studio input[type=text],#sgTok{font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg,transparent);color:var(--ink);width:100%}
 .stout{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .scard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column}
 .scard img,.scard video{width:100%;display:block;background:#0002}
@@ -405,7 +405,7 @@ body:not(.owner) [data-owner]{display:none!important}
   <div class="dbody">
     <fieldset>
       <legend>OpenRouter</legend>
-      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-01 · 3</b></div>
+      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-01 · 5</b></div>
       <div style="margin-bottom:8px"><button class="btn sm" type="button" id="errLogBtn">🧾 سجل الأخطاء</button> <span class="small">كل خطأ أو رد فاضي أو انقطاع ينسجل هنا بتفاصيله، وتقدر تنسخه وترسله.</span></div>
       <label class="f">مفتاح API
         <div style="display:flex;gap:6px">
@@ -685,12 +685,14 @@ jobs:
     <div class="stabs"><button class="btn sm on" data-st="img">🖼 صورة</button><button class="btn sm" data-st="vid">🎬 فيديو</button><button class="btn sm" data-st="des">🗂 التصاميم</button><button class="btn sm" data-st="cost">💲 التكاليف</button></div>
     <section id="stImg">
       <label class="f">النموذج<select id="imgModel"></select></label>
+      <label class="f">اسم التصميم (يصير اسم الملف عند التحميل)<input type="text" id="imgName" maxlength="60" placeholder="مثال: شعار سرحة"></label>
       <label class="f">وصف الصورة<textarea id="imgPrompt" rows="3" placeholder="مثال: شعار بسيط لكافيه هادئ اسمه «فلان» بخط عربي، ألوان كحلي وبيج"></textarea></label>
       <div class="srow"><label class="f">المقاس<select id="imgSize"><option value="">افتراضي</option><option>1024x1024</option><option>1536x1024</option><option>1024x1536</option><option>2048x2048</option><option value="2K">2K (دقة عالية)</option><option value="4K">4K (أعلى دقة، حسب النموذج)</option></select></label>
       <button class="btn primary" id="imgGo">إنشاء الصورة</button></div>
     </section>
     <section id="stVid" hidden>
       <label class="f">النموذج<select id="vidModel"></select></label>
+      <label class="f">اسم الفيديو (يصير اسم الملف عند التحميل)<input type="text" id="vidName" maxlength="60" placeholder="مثال: إعلان سرحة"></label>
       <label class="f">وصف الفيديو<textarea id="vidPrompt" rows="3" placeholder="مثال: لقطة هادئة داخل كافيه، شخص يعمل على لابتوب، إضاءة دافئة"></textarea></label>
       <div class="srow">
         <label class="f">المدة (ث)<select id="vidDur"></select></label>
@@ -2295,12 +2297,13 @@ function mediaCard(kind,url,o){const el=document.createElement('div');el.classNa
     :`<button class="btn sm" data-vdl>⤓ تحميل الفيديو</button>`;
   el.innerHTML=(kind==='img'?`<img src="${url}" alt="">`:`<video src="${url}" controls playsinline></video>`)+
    `<div class="sm"><b>${fmtCost(o.cost)}${o.perSec?' · '+o.perSec:''}</b><span>${esc(o.model)} · ${o.secs} ث للإنشاء</span><span data-dim></span><span>${esc(o.prompt.slice(0,90))}</span>${dl}</div>`;
-  const vd=el.querySelector('[data-vdl]');if(vd)vd.onclick=()=>dlHref(url,'pentara-video.mp4');
+  const nm=()=>(o.getName?o.getName():o.name)||'';
+  const vd=el.querySelector('[data-vdl]');if(vd)vd.onclick=()=>dlHref(url,fname(nm(),'mp4','pentara-video'));
   if(kind==='img'){const im=el.querySelector('img');
     im.onload=()=>{el.querySelector('[data-dim]').textContent=(svg?'متجه SVG · ':'')+im.naturalWidth+'×'+im.naturalHeight+' بكسل · '+(o.mt||'image/png').replace('image/','').toUpperCase()+(svg?'':' · SVG بالتحويل، والأدق من Recraft Vector');};
-    el.querySelector('[data-png]').onclick=()=>savePng(im,url,o.mt,svg);
-    const s=el.querySelector('[data-svg]');if(s)s.onclick=()=>dlHref(url,'pentara-image.svg');
-    const tr=el.querySelector('[data-trace]');if(tr)tr.onclick=()=>traceSvg(im,tr);}
+    el.querySelector('[data-png]').onclick=()=>savePng(im,url,o.mt,svg,nm());
+    const s=el.querySelector('[data-svg]');if(s)s.onclick=()=>dlHref(url,fname(nm(),'svg'));
+    const tr=el.querySelector('[data-trace]');if(tr)tr.onclick=()=>traceSvg(im,tr,nm());}
   return el;}
 function card(kind,url,o){const el=mediaCard(kind,url,o);$('#stOut').prepend(el);return el;}
 // تحويل أي صورة إلى PNG بدقتها الأصلية (وSVG إلى PNG بعرض 2048).
@@ -2311,7 +2314,8 @@ function dlHref(href,name){const a=document.createElement('a');a.href=href;a.dow
 let tracerP=null;
 function loadTracer(){return tracerP=tracerP||new Promise((ok,no)=>{if(window.ImageTracer)return ok();const s=document.createElement('script');
   s.src='https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js';s.onload=()=>ok();s.onerror=()=>{tracerP=null;no(new Error('تعذّر تحميل أداة التحويل'));};document.head.appendChild(s);});}
-async function traceSvg(im,btn){
+function fname(n,ext,def){const s=String(n||'').replace(/[\\/:*?"<>|\n\r\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);return (s||def||'pentara-image')+'.'+ext;}
+async function traceSvg(im,btn,name){
   const old=btn.textContent;btn.disabled=true;btn.textContent='جارٍ التحويل…';
   try{await loadTracer();await new Promise(r=>setTimeout(r,30));
     // نقرأ الصورة من ملفها مباشرة (مو من العنصر المعروض) عشان نضمن إنها مفكوكة بالكامل.
@@ -2330,11 +2334,11 @@ async function traceSvg(im,btn){
       // التحويل ما طلع رسم: نغلّف الصورة الأصلية داخل SVG بدل ملف فاضي (يفتح ويطبع بنفس الجودة، لكنه غير متجه).
       const png=c.toDataURL('image/png');out=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><image width="${w}" height="${h}" href="${png}" xlink:href="${png}"/></svg>`;
       toast('التحويل المتجه ما نجح لهذي الصورة؛ نزّلتها SVG يحتوي الصورة نفسها');}
-    dlHref(URL.createObjectURL(new Blob([out],{type:'image/svg+xml'})),'pentara-image.svg');
+    dlHref(URL.createObjectURL(new Blob([out],{type:'image/svg+xml'})),fname(name,'svg'));
   }catch(e){toast('✕ '+e.message);}
   finally{btn.disabled=false;btn.textContent=old;}}
-function savePng(im,url,mt,svg){
-  const save=href=>dlHref(href,'pentara-image.png');
+function savePng(im,url,mt,svg,name){
+  const save=href=>dlHref(href,fname(name,'png'));
   if(!svg&&(mt||'image/png')==='image/png'){save(url);return;}
   const w=svg?2048:im.naturalWidth,h=svg?Math.round(2048*im.naturalHeight/Math.max(1,im.naturalWidth)):im.naturalHeight;
   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
@@ -2350,8 +2354,9 @@ $('#imgGo').onclick=async()=>{
     const url='data:'+(it.media_type||'image/png')+';base64,'+it.b64_json;const secs=Math.round((Date.now()-t0)/1000);
     const cost=j.usage&&j.usage.cost!=null?+j.usage.cost:null;
     let mt=it.media_type||'image/png';try{const head=atob(it.b64_json.slice(0,200));if(/<svg|<\?xml/i.test(head))mt='image/svg+xml';}catch(e){}
-    const el=card('img',mt===(it.media_type||'image/png')?url:'data:'+mt+';base64,'+it.b64_json,{cost,model,secs,prompt,mt});
-    const ent={t:'img',model,cost,secs,ok:1,ts:Date.now(),prompt:prompt.slice(0,120),full:prompt.slice(0,4000),opt:sz||'',mt};logMedia(ent);
+    const title=$('#imgName').value.trim();
+    const el=card('img',mt===(it.media_type||'image/png')?url:'data:'+mt+';base64,'+it.b64_json,{cost,model,secs,prompt,mt,name:title});
+    const ent={t:'img',model,cost,secs,ok:1,ts:Date.now(),prompt:prompt.slice(0,120),full:prompt.slice(0,4000),opt:sz||'',mt,title};logMedia(ent);
     saveDesign(ent,b64Blob(it.b64_json,mt),el);
     msg('✓ اكتملت الصورة · التكلفة '+fmtCost(cost));
   }catch(e){msg('✕ تعذّر إنشاء الصورة: '+e.message);logMedia({t:'img',model,cost:null,secs:Math.round((Date.now()-t0)/1000),ok:0,ts:Date.now(),prompt:prompt.slice(0,120),err:String(e.message).slice(0,160)});}
@@ -2377,8 +2382,8 @@ $('#vidGo').onclick=async()=>{
     if(!c.ok)throw new Error('تعذّر تحميل الفيديو ('+c.status+')');
     const vblob=await c.blob();const url=URL.createObjectURL(vblob);const secs=Math.round((Date.now()-t0)/1000);
     const cost=j.usage&&j.usage.cost!=null?+j.usage.cost:null;const perSec=cost!=null&&dur?'$'+(cost/dur).toFixed(3)+'/ث':'';
-    card('vid',url,{cost,model,secs,prompt,perSec});
-    const ent={t:'vid',model,cost,secs,ok:1,ts:Date.now(),prompt:prompt.slice(0,120),full:prompt.slice(0,4000),opt:`${dur}ث ${res} ${asp}${audio?' صوت':''}`,dur,mt:'video/mp4'};logMedia(ent);
+    const title=$('#vidName').value.trim();card('vid',url,{cost,model,secs,prompt,perSec,name:title});
+    const ent={t:'vid',title,model,cost,secs,ok:1,ts:Date.now(),prompt:prompt.slice(0,120),full:prompt.slice(0,4000),opt:`${dur}ث ${res} ${asp}${audio?' صوت':''}`,dur,mt:'video/mp4'};logMedia(ent);
     saveDesign(ent,vblob,$('#stOut').firstElementChild);
     msg('✓ اكتمل الفيديو · التكلفة '+fmtCost(cost)+(perSec?' ('+perSec+')':''));
   }catch(e){clearInterval(timer);msg('✕ تعذّر إنشاء الفيديو: '+e.message);
@@ -2426,7 +2431,7 @@ function renderDesigns(){const body=$('#desBody');
   const grid=body.querySelector('.dgrid');
   for(const g of groups){const el=document.createElement('button');el.className='dcard';el.type='button';
     const cost=g.items.reduce((s,e)=>s+(e.cost||0),0);const d=new Date(g.items[0].ts);
-    el.innerHTML=`<div class="dthumbs">${g.items.slice(0,4).map(()=>'<div class="dth"></div>').join('')}</div><div class="dinfo"><b>${esc(g.k.slice(0,90))}${g.k.length>90?'…':''}</b><span>${g.items.length} تصميم · $${cost.toFixed(3)} · ${d.toISOString().slice(0,10)}</span></div>`;
+    el.innerHTML=`<div class="dthumbs">${g.items.slice(0,4).map(()=>'<div class="dth"></div>').join('')}</div><div class="dinfo"><b>${esc((g.items.find(x=>x.title)||{}).title||(g.k.slice(0,90)+(g.k.length>90?'…':'')))}</b><span>${g.items.length} تصميم · $${cost.toFixed(3)} · ${d.toISOString().slice(0,10)}</span></div>`;
     el.querySelectorAll('.dth').forEach((b,i)=>fillThumb(b,g.items[i]));
     el.onclick=()=>{desOpen=g.k;renderGroup(g);};grid.appendChild(el);}}
 function renderGroup(g){const body=$('#desBody');const cost=g.items.reduce((s,e)=>s+(e.cost||0),0);
@@ -2437,7 +2442,11 @@ function renderGroup(g){const body=$('#desBody');const cost=g.items.reduce((s,e)
   body.querySelector('[data-again]').onclick=()=>{const vid=g.items[0].t==='vid';$(vid?'#vidPrompt':'#imgPrompt').value=g.k;stTab(vid?'vid':'img');};
   const list=body.querySelector('[data-list]');
   for(const e of g.items){const ph=document.createElement('div');ph.className='scard';ph.innerHTML='<div class="small" style="padding:30px;text-align:center">جارٍ التحميل…</div>';list.appendChild(ph);
-    mediaUrl(e.mid).then(u=>{const el=mediaCard(e.t,u,{cost:e.cost,model:e.model,secs:e.secs,prompt:new Date(e.ts).toLocaleString('ar-SA-u-nu-latn')+(e.opt?' · '+e.opt:''),mt:e.mt,perSec:e.t==='vid'&&e.cost!=null&&e.dur?'$'+(e.cost/e.dur).toFixed(3)+'/ث':''});
+    mediaUrl(e.mid).then(u=>{const el=mediaCard(e.t,u,{cost:e.cost,model:e.model,secs:e.secs,prompt:new Date(e.ts).toLocaleString('ar-SA-u-nu-latn')+(e.opt?' · '+e.opt:''),mt:e.mt,getName:()=>e.title||'',perSec:e.t==='vid'&&e.cost!=null&&e.dur?'$'+(e.cost/e.dur).toFixed(3)+'/ث':''});
+      const nmIn=document.createElement('input');nmIn.type='text';nmIn.maxLength=60;nmIn.value=e.title||'';nmIn.placeholder='اسم التصميم (اسم الملف)';
+      nmIn.style.cssText='font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg,transparent);color:var(--ink);width:100%';
+      nmIn.oninput=()=>{e.title=nmIn.value.trim();clearTimeout(nmIn._t);nmIn._t=setTimeout(()=>store.set('rt_media',mediaLog),600);};
+      el.querySelector('.sm').insertBefore(nmIn,el.querySelector('.sm').firstChild);
       const del=document.createElement('button');del.className='btn sm';del.textContent='🗑 حذف';del.onclick=async()=>{if(!confirm('حذف هذا التصميم نهائياً؟'))return;
         try{if(e.mid[0]==='l')await idbDo('readwrite',s=>s.delete(e.mid));else await fetch('/api/lab/media/'+e.mid,{method:'DELETE',headers:srvHeaders()});}catch(err){}
         delete e.mid;e.del=1;store.set('rt_media',mediaLog);renderDesigns();};
