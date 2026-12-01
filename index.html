@@ -405,7 +405,7 @@ body:not(.owner) [data-owner]{display:none!important}
   <div class="dbody">
     <fieldset>
       <legend>OpenRouter</legend>
-      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-01 · 7</b></div>
+      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-01 · 8</b></div>
       <div style="margin-bottom:8px"><button class="btn sm" type="button" id="errLogBtn">🧾 سجل الأخطاء</button> <span class="small">كل خطأ أو رد فاضي أو انقطاع ينسجل هنا بتفاصيله، وتقدر تنسخه وترسله.</span></div>
       <label class="f">مفتاح API
         <div style="display:flex;gap:6px">
@@ -1377,6 +1377,8 @@ function blankProject(name){return {id:'p'+Date.now()+Math.floor(Math.random()*1
 function switchProject(id){
   if(running){toast('أوقف النقاش أولاً');renderProjects();return;}
   const p=projects.find(x=>x.id===id);if(!p)return;
+  // مشروع فاضي تركته بدون ما تكتب فيه شي: ما نخليه يزحم القائمة.
+  if(cur&&cur!==p&&!cur.entries.length&&/^مشروع جديد$/.test(cur.name))projects=projects.filter(x=>x!==cur);
   cur=p;entries=cur.entries;stats=cur.stats=Object.assign(newStats(),cur.stats||{});
   saveSession();renderAll();setUI();
 }
@@ -2022,6 +2024,9 @@ function enterAccount(a){
   let mine=myProjects();
   if(!mine.length){const b=blankProject(a.role==='owner'?'المشروع الأول':'مشروعي الأول');projects.push(b);mine=[b];}
   cur=mine.find(p=>p.id===a.lastProject)||[...mine].sort((x,y)=>y.updated-x.updated)[0];
+  // فتح جديد للمختبر (بعد إغلاق المتصفح أو تشغيل الجهاز): نبدأ من الشاشة الرئيسية برسالة الترحيب، والمشاريع تبقى في القائمة.
+  let fresh=false;try{fresh=!sessionStorage.getItem('rt_open');sessionStorage.setItem('rt_open','1');}catch(e){}
+  if(fresh&&cur.entries.length){const empty=mine.find(p=>!p.entries.length);if(empty){empty.updated=Date.now();cur=empty;}else{const b=blankProject('مشروع جديد');projects.push(b);cur=b;}}
   entries=cur.entries;stats=cur.stats=Object.assign(newStats(),cur.stats||{});invalidateParts();
   saveAccounts();saveSession();renderAcct();
   $('#auth').hidden=true;
