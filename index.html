@@ -202,6 +202,7 @@ body.cdrag .cbox textarea{transition:none}
 .mediabar .mdesc{margin:0}.mediabar #vidInfo:empty{display:none}
 .mbchk{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer}
 .msg.mediamsg .scard{max-width:460px}
+.medit{display:flex;flex-direction:column;gap:6px;margin-top:4px}.medit>[data-ed]{align-self:flex-start}.medbox{display:flex;flex-direction:column;gap:6px}.medbox textarea{width:100%;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel-2);color:var(--ink);resize:vertical}.medact{display:flex;gap:6px}
 @media(max-width:640px){.mediabar .mdesc{max-height:3.5em;overflow:hidden;cursor:pointer;position:relative}.mediabar .mdesc.open{max-height:none}.mediabar label.f:first-child{flex-basis:100%}.mediabar label.f{flex-basis:calc(50% - 4px)}}
 .mdesc{font-size:12.5px;line-height:1.7;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:7px 10px;margin:-4px 0 4px}.mdesc:empty{display:none}.mdesc b{color:var(--ink)}
 .attrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -428,7 +429,7 @@ body:not(.owner) [data-owner]{display:none!important}
   <div class="dbody">
     <fieldset>
       <legend>OpenRouter</legend>
-      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-24 · 1</b></div>
+      <div class="small" style="margin-bottom:6px">إصدار المختبر: <b>2026-12-24 · 2</b></div>
       <div style="margin-bottom:8px"><button class="btn sm" type="button" id="errLogBtn">🧾 سجل الأخطاء</button> <span class="small">كل خطأ أو رد فاضي أو انقطاع ينسجل هنا بتفاصيله، وتقدر تنسخه وترسله.</span></div>
       <label class="f">مفتاح API
         <div style="display:flex;gap:6px">
@@ -2598,43 +2599,73 @@ function fill(e,d){const body=d.querySelector('.body');if(!body)return;
   if(e.status==='run'){body.innerHTML=live.has(e)?'<span class="typing"><i></i><i></i><i></i></span> <span class="small">'+esc(e.content||'')+'</span>'
     :'<em>⏸ انقطع الإنشاء قبل ما يكتمل (انقفلت الصفحة أو تحدّثت). أرسل الوصف مرة ثانية.</em>';return;}
   if(e.status==='err'){body.innerHTML='<div class="err">'+esc(e.content||'تعذّر الإنشاء')+'</div>';return;}
-  const show=u=>{body.innerHTML='';body.appendChild(mediaCard(e.kind,u,{cost:e.cost,model:e.model,secs:e.secs,prompt:e.prompt||'',mt:e.mt,perSec:e.perSec,name:e.title}));};
+  const show=u=>{body.innerHTML='';const c=mediaCard(e.kind,u,{cost:e.cost,model:e.model,secs:e.secs,prompt:e.prompt||'',mt:e.mt,perSec:e.perSec,name:e.title});editBar(e,c);body.appendChild(c);};
   const u=tmpUrl.get(e);if(u){show(u);return;}
   if(e.mid){body.innerHTML='<span class="small">جارٍ التحميل…</span>';mediaUrl(e.mid).then(show).catch(()=>{body.innerHTML='<em>✕ الملف غير موجود على هذا الجهاز</em>';});return;}
   body.innerHTML='<em>—</em>';}
 // التعبئة بعد ما يكمل تحميل الاستوديو كامل (التصاميم المحفوظة معرّفة تحت).
 setTimeout(()=>{window.__mediaFill=fill;(window.__mediaQ||[]).forEach(([e,d])=>fill(e,d));window.__mediaQ=[];},0);
 async function toRef(u){const b=await (await fetch(u)).blob();return shrinkImage(new File([b],'ref',{type:b.type||'image/png'}));}
-async function mediaSend(t,att){
-  const kind=cur.outType==='vid'?'vid':'img',useLast=$('#cmUseLast').checked;
-  let last=null;if(useLast)for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='media'&&x.kind==='img'&&(x.mid||tmpUrl.get(x))){last=x;break;}}
-  const ue={type:'user',name:'أنت',content:t,media:1};if(att.length){ue.attachments=att;invalidateParts();}
-  addEntry(ue);
-  const model=kind==='img'?$('#imgModel').value:$('#vidModel').value;
-  const me={type:'media',kind,name:'استوديو بنتارا',model,prompt:t,status:'run',content:kind==='img'?'جارٍ إنشاء الصورة…':'جارٍ إرسال الطلب…',ts:Date.now()};
+// المراجع: صورة سابقة (للتعديل أو التحريك) + الملفات المرفقة (صور تصير مراجع، ونصوص تنضاف للوصف).
+async function resolveRefs(o){const refs=[],texts=[];
+  if(o.fromUrl)refs.push(await toRef(o.fromUrl));else if(o.fromMid)refs.push(await toRef(await mediaUrl(o.fromMid)));
+  for(const id of o.refIds||[]){const r=await getFile(id);if(!r)continue;
+    if(r.kind==='image'&&r.data)refs.push(r.data);
+    else if(r.text)texts.push('--- '+r.name+' ---\n'+r.text);
+    else if(r.kind==='pdf'&&r.data){try{const b=await (await fetch(r.data)).blob();const s=await studioDocText(new File([b],r.name,{type:'application/pdf'}));if(s&&s.trim())texts.push('--- '+r.name+' ---\n'+s.slice(0,20000));}catch(e){}}
+    else if(r.kind==='video'&&r.frames&&r.frames[0])refs.push(r.frames[0].data);}
+  return {refs,texts};}
+const curVset=()=>({dur:+$('#vidDur').value,res:$('#vidRes').value,asp:$('#vidAsp').value,audio:$('#vidAudio').value==='1'});
+// ينشئ صورة أو فيديو كرسالة في المحادثة، ويحفظ كل اللي يلزم عشان «تعديل» يقدر يعيد عليه.
+async function produce(o){
+  const kind=o.kind;
+  const me={type:'media',kind,name:'استوديو بنتارا',model:o.model,prompt:o.prompt,basePrompt:o.basePrompt||o.prompt,size:o.size||'',font:o.font||'',vset:o.vset,
+    refIds:o.refIds&&o.refIds.length?o.refIds:undefined,status:'run',content:kind==='img'?'جارٍ إنشاء الصورة…':'جارٍ إرسال الطلب…',ts:Date.now()};
+  let fromUrl=null;if(o.fromEntry){if(o.fromEntry.mid)me.fromMid=o.fromEntry.mid;else fromUrl=tmpUrl.get(o.fromEntry);}else if(o.fromMid)me.fromMid=o.fromMid;
   live.add(me);addEntry(me);setUI();
   try{
-    const refs=[],texts=[];
-    if(useLast){if(last)refs.push(await toRef(tmpUrl.get(last)||await mediaUrl(last.mid)));else toast('ما فيه صورة سابقة في هذا المشروع، بنسوي صورة جديدة');}
-    for(const a of att){const r=await getFile(a.id);if(!r)continue;
-      if(r.kind==='image'&&r.data)refs.push(r.data);
-      else if(r.text)texts.push('--- '+r.name+' ---\n'+r.text);
-      else if(r.kind==='pdf'&&r.data){try{const b=await (await fetch(r.data)).blob();const s=await studioDocText(new File([b],r.name,{type:'application/pdf'}));if(s&&s.trim())texts.push('--- '+r.name+' ---\n'+s.slice(0,20000));}catch(e){}}
-      else if(r.kind==='video'&&r.frames&&r.frames[0])refs.push(r.frames[0].data);}
+    const {refs,texts}=await resolveRefs({fromUrl,fromMid:me.fromMid,refIds:me.refIds});
     const extra=texts.length?'\n\nمعلومات من الملفات المرفقة (استخدمها كمرجع للمحتوى):\n'+texts.join('\n'):'';
-    const title=t.replace(/\s+/g,' ').trim().slice(0,40);let r;
-    if(kind==='img'){const fk=$('#imgFont').value;
-      r=await runImage({model,prompt:t+(fk?' '+FONT[fk]:''),extra,size:$('#imgSize').value,refs,title});me.mt=r.mt;}
-    else{const dur=+$('#vidDur').value,res=$('#vidRes').value,asp=$('#vidAsp').value,audio=$('#vidAudio').value==='1',fields={};
+    const title=o.prompt.replace(/\s+/g,' ').trim().slice(0,40);let r;
+    if(kind==='img'){r=await runImage({model:me.model,prompt:o.prompt+(me.font&&FONT[me.font]?' '+FONT[me.font]:''),extra,size:me.size,refs,title});me.mt=r.mt;}
+    else{const v=me.vset,fields={};
       if(refs.length){fields.frame_images=[{type:'image_url',image_url:{url:refs[0]},frame_type:'first_frame'}];
         if(refs.length>1)fields.input_references=refs.slice(1).map(u=>({type:'image_url',image_url:{url:u}}));}
-      r=await runVideo({model,prompt:t,extra,dur,res,asp,audio,fields,title,onStatus:s=>{me.content=s;paint(me);}});
+      r=await runVideo({model:me.model,prompt:me.basePrompt,extra,dur:v.dur,res:v.res,asp:v.asp,audio:v.audio,fields,title,onStatus:s=>{me.content=s;paint(me);}});
       me.mt='video/mp4';me.perSec=r.perSec;me.opt=r.ent.opt;}
     Object.assign(me,{cost:r.cost,secs:r.secs,title,status:'done',content:''});tmpUrl.set(me,r.url);live.delete(me);paint(me);
     await saveDesign(r.ent,r.blob,null);if(r.ent.mid)me.mid=r.ent.mid;
     toast(kind==='img'?'✓ اكتملت الصورة':'✓ اكتمل الفيديو');
   }catch(e){me.status='err';me.content='✕ تعذّر '+(kind==='img'?'إنشاء الصورة':'إنشاء الفيديو')+': '+(e&&e.message||e);}
   finally{live.delete(me);paint(me);saveSession();setUI();}}
+async function mediaSend(t,att){
+  const kind=cur.outType==='vid'?'vid':'img',useLast=$('#cmUseLast').checked;
+  let last=null;if(useLast){for(let i=entries.length-1;i>=0;i--){const x=entries[i];if(x.type==='media'&&x.kind==='img'&&(x.mid||tmpUrl.get(x))){last=x;break;}}
+    if(!last)toast('ما فيه صورة سابقة في هذا المشروع، بنسوي '+(kind==='img'?'صورة':'فيديو')+' جديد');}
+  const ue={type:'user',name:'أنت',content:t,media:1};if(att.length){ue.attachments=att;invalidateParts();}
+  addEntry(ue);
+  const o={kind,model:kind==='img'?$('#imgModel').value:$('#vidModel').value,prompt:t,refIds:att.map(a=>a.id),fromEntry:last};
+  if(kind==='img'){o.size=$('#imgSize').value;o.font=$('#imgFont').value;}else o.vset=curVset();
+  await produce(o);}
+// زر «تعديل» تحت كل صورة أو فيديو: تكتب وش تبي يتغير.
+function editMedia(src,text){
+  if(!hasKey()){if(SRV){srvGate();return;}openSettings();toast('أضف مفتاح OpenRouter أولاً');return;}
+  addEntry({type:'user',name:'أنت',content:'✏️ تعديل '+(src.kind==='img'?'الصورة':'الفيديو')+': '+text,media:1});
+  if(src.kind==='img')produce({kind:'img',model:src.model,prompt:text,size:src.size,fromEntry:src});
+  else produce({kind:'vid',model:src.model,prompt:text,basePrompt:(src.basePrompt||src.prompt||'')+'\n\nالتعديل المطلوب: '+text,
+    vset:src.vset||curVset(),refIds:src.refIds,fromMid:src.fromMid});}
+function editBar(e,cardEl){const host=cardEl.querySelector('.sm');if(!host)return;
+  const bar=document.createElement('div');bar.className='medit';
+  bar.innerHTML=`<button class="btn sm" type="button" data-ed>✏️ تعديل</button><div class="medbox" hidden><textarea rows="2" placeholder="${e.kind==='img'?'وش تبي يتغير؟ مثال: خل الخلفية زرقاء وكبّر الشعار':'وش تبي يتغير؟ مثال: خل الحركة أبطأ والإضاءة وقت الغروب'}"></textarea>`+
+    `<div class="medact"><button class="btn sm primary" type="button" data-go>تطبيق التعديل</button><button class="btn sm" type="button" data-x>إلغاء</button></div>`+
+    `<div class="small">${e.kind==='img'?'يعدّل على هذي الصورة نفسها، وتطلع النسخة الجديدة تحت والقديمة تبقى.':'الفيديو ما ينعدّل مباشرة: ينعاد إنشاؤه بنفس الوصف والإعدادات مع تعديلك، وتنحسب تكلفة فيديو جديد.'}</div></div>`;
+  const box=bar.querySelector('.medbox'),ta=bar.querySelector('textarea');
+  bar.querySelector('[data-ed]').onclick=()=>{box.hidden=!box.hidden;if(!box.hidden){ta.focus();box.scrollIntoView({block:'nearest',behavior:'smooth'});}};
+  bar.querySelector('[data-x]').onclick=()=>{box.hidden=true;ta.value='';};
+  const go=()=>{const v=ta.value.trim();if(!v){toast('اكتب وش تبي يتعدّل');ta.focus();return;}box.hidden=true;ta.value='';editMedia(e,v);};
+  bar.querySelector('[data-go]').onclick=go;
+  ta.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();go();}});
+  host.appendChild(bar);}
 window.__mediaSend=mediaSend;
 place(cur&&cur.outType);
 function renderCost(){
